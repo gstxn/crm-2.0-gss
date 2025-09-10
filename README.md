@@ -1,58 +1,168 @@
-# GSS CRM
+# CRM WhatsApp System - Sistema Completo de Gestão
 
-## Deploy na Vercel
+## 📋 Descrição
 
-Este projeto está configurado para ser facilmente implantado na Vercel. Siga os passos abaixo para fazer o deploy:
+Sistema completo de CRM com integração WhatsApp, Kanban e gestão de clientes e médicos. Desenvolvido com Node.js, React e MongoDB.
+
+## 🚀 Funcionalidades
+
+### 📊 Dashboard
+- Visão geral de métricas
+- Gráficos e relatórios
+- Estatísticas em tempo real
+
+### 👥 Gestão de Clientes
+- Cadastro e edição de clientes
+- Importação via planilhas
+- Histórico de interações
+
+### 👨‍⚕️ Gestão de Médicos
+- Cadastro de médicos
+- Sistema de disparo de mensagens
+- Controle de campanhas
+
+### 📱 WhatsApp Integration
+- Envio de mensagens automatizadas
+- Gestão de filas de mensagens
+- Logs de disparos
+- Dashboard de WhatsApp
+
+### 📋 Sistema Kanban
+- Gestão de tarefas
+- Drag & drop
+- Comentários e anexos
+- Boards personalizáveis
+
+### 📈 Relatórios
+- Relatórios de clientes
+- Estatísticas de campanhas
+- Exportação de dados
+
+## 🛠️ Tecnologias
+
+### Backend
+- Node.js
+- Express.js
+- MongoDB
+- Redis
+- JWT Authentication
+- WhatsApp Web.js
+- Multer (upload de arquivos)
+
+### Frontend
+- React 18
+- React Router DOM
+- Axios
+- Chart.js
+- Material-UI
+- Tailwind CSS
+- Framer Motion
+
+## 📦 Instalação
 
 ### Pré-requisitos
+- Node.js (v16 ou superior)
+- MongoDB
+- Redis
+- Git
 
-1. Conta na [Vercel](https://vercel.com)
-2. Conta no [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) para o banco de dados em produção
-3. Repositório do projeto no GitHub
+### Backend
+```bash
+cd backend
+npm install
+cp .env.example .env
+# Configure as variáveis no arquivo .env
+npm start
+```
 
-### Passos para o Deploy
+### Frontend
+```bash
+cd frontend
+npm install
+npm start
+```
 
-1. **Prepare seu banco de dados MongoDB Atlas**:
-   - Crie um cluster no MongoDB Atlas
-   - Configure um usuário e senha para o banco de dados
-   - Obtenha a string de conexão
-   - Substitua a string de conexão no arquivo `.env.production` do backend
+## ⚙️ Configuração
 
-2. **Configure as variáveis de ambiente**:
-   - Atualize os arquivos `.env.production` com suas configurações reais
-   - Certifique-se de usar senhas fortes para produção
+### Variáveis de Ambiente (Backend)
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb://localhost:27017/crm
+JWT_SECRET=seu_jwt_secret_aqui
+JWT_EXPIRE=30d
+FRONTEND_URL=http://localhost:3000
+FEATURE_CLIENTES_IMPORT_SYNC=true
+ADMIN_ENABLED=true
+KANBAN_ENABLED=true
+```
 
-3. **Faça o deploy na Vercel**:
-   - Faça login na Vercel
-   - Clique em "New Project"
-   - Importe seu repositório do GitHub
-   - Configure as variáveis de ambiente na interface da Vercel (copie do arquivo `.env.production`)
-   - Clique em "Deploy"
+## 🚀 Deploy
 
-4. **Após o deploy**:
-   - A Vercel fornecerá uma URL para seu projeto (ex: `https://seu-projeto.vercel.app`)
-   - Atualize a variável `FRONTEND_URL` nas configurações do projeto na Vercel para esta URL
-   - Atualize a variável `REACT_APP_API_URL` para `https://seu-projeto.vercel.app/api`
+### Vercel (Frontend)
+```bash
+npm run vercel-build
+```
 
-### Estrutura do Projeto para Vercel
+### Backend (Node.js)
+```bash
+npm run build
+npm start
+```
 
-O projeto está configurado com os seguintes arquivos para o deploy na Vercel:
+## 📁 Estrutura do Projeto
 
-- `vercel.json` na raiz: Configura o projeto monorepo (frontend + backend)
-- `frontend/vercel.json`: Configura o roteamento do frontend
-- `backend/api/index.js`: Ponto de entrada para as funções serverless da Vercel
+```
+├── backend/
+│   ├── controllers/     # Controladores da API
+│   ├── models/         # Modelos do MongoDB
+│   ├── routes/         # Rotas da API
+│   ├── services/       # Serviços e lógica de negócio
+│   ├── middleware/     # Middlewares
+│   ├── config/         # Configurações
+│   └── server.js       # Servidor principal
+├── frontend/
+│   ├── src/
+│   │   ├── components/ # Componentes React
+│   │   ├── pages/      # Páginas da aplicação
+│   │   ├── services/   # Serviços de API
+│   │   └── styles/     # Estilos CSS
+│   └── public/         # Arquivos públicos
+└── docs/              # Documentação
+```
 
-### Monitoramento e Manutenção
+## 🔐 Autenticação
 
-Após o deploy, você pode monitorar seu aplicativo através do painel da Vercel:
+O sistema utiliza JWT para autenticação. Para acessar as rotas protegidas, inclua o token no header:
 
-- Logs de execução
-- Métricas de desempenho
-- Configurações de domínio personalizado
-- Configurações de ambiente
+```
+Authorization: Bearer <seu_token>
+```
 
-### Problemas Comuns
+## 📱 WhatsApp
 
-1. **Erro de CORS**: Verifique se a variável `FRONTEND_URL` está configurada corretamente
-2. **Erro de conexão com o banco de dados**: Verifique se a string de conexão do MongoDB está correta e se o IP está liberado no MongoDB Atlas
-3. **Erro 404 em rotas do frontend**: Verifique se o arquivo `vercel.json` do frontend está configurado corretamente
+Para usar a integração WhatsApp:
+1. Execute o backend
+2. Acesse o dashboard WhatsApp
+3. Escaneie o QR Code
+4. Configure as mensagens e campanhas
+
+## 🤝 Contribuição
+
+1. Fork o projeto
+2. Crie uma branch para sua feature
+3. Commit suas mudanças
+4. Push para a branch
+5. Abra um Pull Request
+
+## 📄 Licença
+
+Este projeto está sob a licença MIT.
+
+## 📞 Suporte
+
+Para suporte, entre em contato através do email ou abra uma issue no GitHub.
+
+---
+
+**Desenvolvido com ❤️ para gestão eficiente de relacionamento com clientes**
