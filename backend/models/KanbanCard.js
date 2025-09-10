@@ -24,8 +24,32 @@ const kanbanCardSchema = new mongoose.Schema(
     dueDate: Date,
     assignees: [
       {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
+        type: String, // Mudando para String para aceitar nomes diretamente
+        trim: true,
+      },
+    ],
+    priority: {
+      type: String,
+      enum: ['low', 'medium', 'high'],
+      default: 'medium',
+    },
+    type: {
+      type: String,
+      enum: ['task', 'bug', 'feature', 'improvement'],
+      default: 'task',
+    },
+    labels: [
+      {
+        name: {
+          type: String,
+          required: true,
+          trim: true,
+        },
+        color: {
+          type: String,
+          required: true,
+          enum: ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'gray'],
+        },
       },
     ],
     archived: {

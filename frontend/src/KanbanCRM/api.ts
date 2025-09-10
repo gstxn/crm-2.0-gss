@@ -74,7 +74,9 @@ export interface Card {
   position: number;
   dueDate?: string;
   assignees: string[];
-  labels: string[];
+  labels: { name: string; color: string }[];
+  priority?: 'high' | 'medium' | 'low';
+  type?: string;
   archived: boolean;
   createdAt: string;
   updatedAt: string;

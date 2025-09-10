@@ -284,6 +284,62 @@ router.post('/marcar-enviado', authenticateToken, authorizeDisparo('write'), asy
   }
 });
 
+// POST /api/disparo/enviar - Iniciar processo de envio de disparos (requer autenticação)
+router.post('/enviar', authenticateToken, authorizeDisparo('write'), async (req, res) => {
+  try {
+    const { templateId, configuracoes } = req.body;
+
+    if (!templateId) {
+      return res.status(400).json({
+        error: 'Template ID é obrigatório'
+      });
+    }
+
+    // Verificar se o template existe
+    const Template = require('../models/Template');
+    const template = await Template.findById(templateId);
+    
+    if (!template) {
+      return res.status(404).json({
+        error: 'Template não encontrado'
+      });
+    }
+
+    if (!template.ativo) {
+      return res.status(400).json({
+        error: 'Template não está ativo'
+      });
+    }
+
+    // Gerar ID único para o disparo
+    const disparoId = new mongoose.Types.ObjectId().toString();
+
+    // Aqui você pode implementar a lógica de disparo
+    // Por exemplo: adicionar à fila de processamento, 
+    // iniciar worker, etc.
+
+    // Por enquanto, vamos simular o início do processo
+    console.log(`Iniciando disparo ${disparoId} com template ${templateId}`);
+    console.log('Configurações:', configuracoes);
+
+    // Resposta de sucesso
+    res.json({
+      message: 'Disparo iniciado com sucesso',
+      disparoId: disparoId,
+      templateId: templateId,
+      status: 'iniciado',
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('Erro ao iniciar disparo:', error);
+    res.status(500).json({ 
+      error: 'Erro interno do servidor',
+      message: 'Não foi possível iniciar o disparo'
+    });
+  }
+});
+
 // POST /api/disparo/marcar-falha - Marcar contatos com falha no envio (requer autenticação)
 router.post('/marcar-falha', authenticateToken, authorizeDisparo('write'), async (req, res) => {
   try {

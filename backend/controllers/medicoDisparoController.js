@@ -31,7 +31,7 @@ const upload = multer({
     }
   },
   limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB
+    fileSize: 100 * 1024 * 1024 // 100MB
   }
 });
 
@@ -243,10 +243,10 @@ exports.importarArquivo = async (req, res) => {
     const caminhoArquivo = req.file.path;
     console.log('Caminho do arquivo:', caminhoArquivo);
     
-    const workbook = XLSX.readFile(caminhoArquivo);
+    const workbook = XLSX.readFile(caminhoArquivo, { codepage: 65001 }); // UTF-8
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
-    const dados = XLSX.utils.sheet_to_json(worksheet);
+    const dados = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
     
     console.log('Dados extraídos:', dados.length, 'linhas');
     console.log('Primeira linha:', dados[0]);

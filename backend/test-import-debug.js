@@ -23,7 +23,7 @@ async function testarImportacao() {
     console.log('2. Criando arquivo CSV de teste...');
     const csvContent = `nome,telefone,especialidade,email\nDr. João Silva,11999999999,Cardiologia,joao@teste.com\nDra. Maria Santos,11888888888,Pediatria,maria@teste.com`;
     const testFilePath = path.join(__dirname, 'test-import-temp.csv');
-    fs.writeFileSync(testFilePath, csvContent);
+    fs.writeFileSync(testFilePath, csvContent, 'utf8');
     console.log('Arquivo criado:', testFilePath);
     
     // 3. Preparar FormData

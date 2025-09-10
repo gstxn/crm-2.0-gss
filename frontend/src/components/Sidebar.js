@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FaHome, FaBriefcase, FaUserMd, FaHospital, FaChartBar, FaSignOutAlt, FaEnvelope, FaCheckCircle, FaClipboardList, FaColumns, FaPaperPlane } from 'react-icons/fa';
+import { FaHome, FaBriefcase, FaUserMd, FaHospital, FaChartBar, FaSignOutAlt, FaEnvelope, FaCheckCircle, FaClipboardList, FaColumns, FaPaperPlane, FaCog, FaWhatsapp } from 'react-icons/fa';
 import MensagemBadge from './MensagemBadge';
 import './Sidebar.css';
 import { FaBars } from 'react-icons/fa';
@@ -43,6 +43,18 @@ const Sidebar = () => {
             <NavLink to="/medicos-disparo" className={({ isActive }) => isActive ? 'active' : ''}>
               <FaPaperPlane className="icon" />
               <span>Médicos (Disparo)</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/configuracao-disparo" className={({ isActive }) => isActive ? 'active' : ''}>
+              <FaCog className="icon" />
+              <span>Config. Disparo</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/whatsapp" className={({ isActive }) => isActive ? 'active' : ''}>
+              <FaWhatsapp className="icon" />
+              <span>WhatsApp</span>
             </NavLink>
           </li>
           <li>

@@ -1,6 +1,30 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as api from '../api';
 
+// Helper function to transform API card data to component format
+const transformCard = (card: any): api.Card => {
+  return {
+    ...card,
+    labels: Array.isArray(card.labels) 
+      ? card.labels.map((label: any) => 
+          typeof label === 'string' 
+            ? { name: label, color: 'blue' } 
+            : label
+        )
+      : [],
+    priority: card.priority || 'medium',
+    type: card.type || 'task'
+  };
+};
+
+// Helper function to transform list data
+const transformList = (list: any): api.List => {
+  return {
+    ...list,
+    cards: (list.cards || []).map(transformCard)
+  };
+};
+
 export interface UseKanbanBoardOptions {
   boardId?: string;
   autoLoad?: boolean;
@@ -43,8 +67,9 @@ export const useKanbanBoard = (options: UseKanbanBoardOptions = {}) => {
     try {
       const data = await api.getBoardDetails(id);
       setCurrentBoard(data);
-      setLists(data.lists || []);
-      return data;
+      const transformedLists = (data.lists || []).map(transformList);
+      setLists(transformedLists);
+      return { ...data, lists: transformedLists };
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || 'Erro ao carregar quadro');
       return null;
@@ -151,13 +176,14 @@ export const useKanbanBoard = (options: UseKanbanBoardOptions = {}) => {
     setError(null);
     try {
       const newCard = await api.createCard(listId, data);
+      const transformedCard = transformCard(newCard);
       setLists(prev => prev.map(l => {
         if (l.id === listId) {
-          return { ...l, cards: [...l.cards, newCard] };
+          return { ...l, cards: [...l.cards, transformedCard] };
         }
         return l;
       }));
-      return newCard;
+      return transformedCard;
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || 'Erro ao criar cartão');
       return null;
@@ -172,16 +198,17 @@ export const useKanbanBoard = (options: UseKanbanBoardOptions = {}) => {
     setError(null);
     try {
       const updatedCard = await api.updateCard(cardId, data);
+      const transformedCard = transformCard(updatedCard);
       setLists(prev => prev.map(l => {
         const cardIndex = l.cards.findIndex(c => c.id === cardId);
         if (cardIndex >= 0) {
           const newCards = [...l.cards];
-          newCards[cardIndex] = updatedCard;
+          newCards[cardIndex] = transformedCard;
           return { ...l, cards: newCards };
         }
         return l;
       }));
-      return updatedCard;
+      return transformedCard;
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || 'Erro ao atualizar cartão');
       return null;

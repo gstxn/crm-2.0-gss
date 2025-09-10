@@ -4,6 +4,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const connectDB = require('./config/database');
 const path = require('path');
+const { apiLimiter, loginLimiter } = require('./middleware/rateLimiter');
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -32,6 +33,10 @@ app.use(cors({
   optionsSuccessStatus: 200
 }));
 
+// Rate limiting middleware (temporarily disabled)
+// app.use('/api/', apiLimiter);
+// app.use('/api/auth/login', loginLimiter);
+
 // Pasta para uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -44,11 +49,18 @@ app.use('/api/oportunidades', require('./routes/oportunidadeRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/mensagens', require('./routes/mensagemRoutes'));
+app.use('/api/rate-limit', require('./routes/rateLimitRoutes'));
 app.use('/api', require('./routes/utilsRoutes')); // Rotas para especialidades, estados e cidades
 
 // Rotas do módulo Médicos Disparo
 app.use('/api/medicos-disparo', require('./routes/medicoDisparo'));
 app.use('/api/disparo', require('./routes/disparo'));
+app.use('/api/templates', require('./routes/templateRoutes'));
+app.use('/api/configuracoes', require('./routes/configuracaoDisparoRoutes'));
+
+// Rotas do WhatsApp
+app.use('/api/whatsapp', require('./routes/whatsappRoutes'));
+app.use('/api/whatsapp-reports', require('./routes/whatsappReportsRoutes'));
 
 // Kanban routes (v1) com middleware de feature flag
 const kanbanFlagMiddleware = require('./middleware/kanbanFlagMiddleware');

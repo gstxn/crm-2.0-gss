@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste WhatsApp</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 3px; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Teste de Funcionalidade WhatsApp</h1>
+        
+        <div class="section">
+            <h3>1. Login</h3>
+            <input type="email" id="email" placeholder="Email" value="admin@crm.com">
+            <input type="password" id="password" placeholder="Senha" value="admin123">
+            <button onclick="login()">Fazer Login</button>
+            <div id="loginResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>2. Inicializar WhatsApp</h3>
+            <button onclick="initializeWhatsApp()">Inicializar WhatsApp</button>
+            <div id="initResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>3. Status WhatsApp</h3>
+            <button onclick="getStatus()">Verificar Status</button>
+            <div id="statusResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>4. Logs do Sistema</h3>
+            <div id="logs" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = null;
+        const API_BASE = 'http://localhost:5001/api';
+        
+        function log(message, type = 'info') {
+            const logsDiv = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            logsDiv.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            console.log(message);
+        }
+        
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('loginResult');
+            
+            try {
+                const response = await fetch(`${API_BASE}/users/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, senha: password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    authToken = data.token;
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = 'Login realizado com sucesso!';
+                    log('Login realizado com sucesso');
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `Erro no login: ${data.message}`;
+                    log(`Erro no login: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `Erro: ${error.message}`;
+                log(`Erro no login: ${error.message}`, 'error');
+            }
+        }
+        
+        async function initializeWhatsApp() {
+            const resultDiv = document.getElementById('initResult');
+            
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = 'Faça login primeiro!';
+                return;
+            }
+            
+            try {
+                log('Iniciando WhatsApp...');
+                const response = await fetch(`${API_BASE}/whatsapp/initialize`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `WhatsApp inicializado: ${data.message}`;
+                    log('WhatsApp inicializado com sucesso');
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `Erro: ${data.message}`;
+                    log(`Erro na inicialização: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `Erro: ${error.message}`;
+                log(`Erro na inicialização: ${error.message}`, 'error');
+            }
+        }
+        
+        async function getStatus() {
+            const resultDiv = document.getElementById('statusResult');
+            
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = 'Faça login primeiro!';
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/whatsapp/status`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `Status: ${JSON.stringify(data, null, 2)}`;
+                    log(`Status obtido: ${JSON.stringify(data)}`);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `Erro: ${data.message}`;
+                    log(`Erro ao obter status: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `Erro: ${error.message}`;
+                log(`Erro ao obter status: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-refresh status a cada 5 segundos após inicialização
+        setInterval(() => {
+            if (authToken) {
+                getStatus();
+            }
+        }, 5000);
+    </script>
+</body>
+</html>

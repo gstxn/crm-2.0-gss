@@ -76,6 +76,50 @@ const medicoDisparoSchema = new mongoose.Schema({
   observacoes: {
     type: String
   },
+  
+  // Campos relacionados ao WhatsApp
+  statusDisparo: {
+    type: String,
+    enum: ['pendente', 'enviado', 'falha', 'entregue', 'lido'],
+    default: 'pendente'
+  },
+  
+  statusResposta: {
+    type: String,
+    enum: ['sem_resposta', 'respondeu', 'interessado', 'nao_interessado'],
+    default: 'sem_resposta'
+  },
+  
+  dataUltimoDisparo: {
+    type: Date
+  },
+  
+  dataUltimoContato: {
+    type: Date
+  },
+  
+  mensagemId: {
+    type: String // ID da última mensagem enviada
+  },
+  
+  disparoId: {
+    type: String // ID do disparo em massa
+  },
+  
+  erroDisparo: {
+    type: String // Descrição do erro se houver falha
+  },
+  
+  totalMensagensRecebidas: {
+    type: Number,
+    default: 0
+  },
+  
+  totalMensagensEnviadas: {
+    type: Number,
+    default: 0
+  },
+  
   // Campos de auditoria
   criado_por: {
     type: mongoose.Schema.Types.ObjectId,

@@ -16,6 +16,7 @@ import MedicoDetalhes from './pages/MedicoDetalhes';
 import NovoMedico from './pages/NovoMedico';
 import EditarMedico from './pages/EditarMedico';
 import MedicosDisparo from './pages/MedicosDisparo';
+import ConfiguracaoDisparo from './pages/ConfiguracaoDisparo';
 import Clientes from './pages/Clientes';
 import ClienteDetalhes from './pages/ClienteDetalhes';
 import NovoCliente from './pages/NovoCliente';
@@ -27,6 +28,7 @@ import Register from './pages/Register';
 import CompletedTasks from './pages/CompletedTasks';
 import PendingTasks from './pages/PendingTasks';
 import Kanban from './pages/Kanban';
+import WhatsAppDashboard from './pages/WhatsAppDashboard';
 
 // Admin imports
 import AdminLayout from './admin/AdminLayout';
@@ -94,6 +96,7 @@ function App() {
         <Route path="/medicos/:id" element={<ProtectedRoute><MedicoDetalhes /></ProtectedRoute>} />
         <Route path="/medicos/:id/editar" element={<ProtectedRoute><EditarMedico /></ProtectedRoute>} />
         <Route path="/medicos-disparo" element={<ProtectedRoute><MedicosDisparo /></ProtectedRoute>} />
+        <Route path="/configuracao-disparo" element={<ProtectedRoute><ConfiguracaoDisparo /></ProtectedRoute>} />
         <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
         <Route path="/clientes/novo" element={<ProtectedRoute><NovoCliente /></ProtectedRoute>} />
         <Route path="/clientes/:id" element={<ProtectedRoute><ClienteDetalhes /></ProtectedRoute>} />
@@ -105,6 +108,7 @@ function App() {
         <Route path="/tarefas-concluidas" element={<ProtectedRoute><CompletedTasks /></ProtectedRoute>} />
         <Route path="/tarefas-pendentes" element={<ProtectedRoute><PendingTasks /></ProtectedRoute>} />
         <Route path="/kanban" element={<ProtectedRoute><Kanban /></ProtectedRoute>} />
+        <Route path="/whatsapp" element={<ProtectedRoute><WhatsAppDashboard /></ProtectedRoute>} />
         {ADMIN_ENABLED && <Route path="/admin/login" element={<AdminLogin />} />}
         {ADMIN_ENABLED && (
           <Route path="/admin/*" element={
