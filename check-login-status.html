@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificar Status de Login</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .status { padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; border: 1px solid #f5c6cb; }
+        .warning { background-color: #fff3cd; border: 1px solid #ffeaa7; }
+        button { padding: 10px 15px; margin: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Verificar Status de Login - CRM</h1>
+    
+    <div id="status-container"></div>
+    
+    <div>
+        <button onclick="verificarStatus()">Verificar Status</button>
+        <button onclick="fazerLogin()">Fazer Login</button>
+        <button onclick="abrirApp()">Abrir Aplicação</button>
+        <button onclick="limparDados()">Limpar Dados</button>
+    </div>
+    
+    <script>
+        function addStatus(title, type, message) {
+            const container = document.getElementById('status-container');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<h3>${title}</h3><p>${message}</p>`;
+            container.appendChild(div);
+        }
+        
+        function clearStatus() {
+            document.getElementById('status-container').innerHTML = '';
+        }
+        
+        function verificarStatus() {
+            clearStatus();
+            
+            // Verificar se estamos no mesmo domínio
+            const currentDomain = window.location.origin;
+            addStatus('Domínio Atual', 'success', `Executando em: ${currentDomain}`);
+            
+            // Verificar localStorage
+            try {
+                const token = localStorage.getItem('token');
+                if (token) {
+                    addStatus('Token Encontrado', 'success', `Token presente no localStorage (${token.length} caracteres)\n${token.substring(0, 100)}...`);
+                    
+                    // Tentar decodificar o JWT (básico)
+                    try {
+                        const payload = JSON.parse(atob(token.split('.')[1]));
+                        const exp = new Date(payload.exp * 1000);
+                        const now = new Date();
+                        
+                        if (exp > now) {
+                            addStatus('Token Válido', 'success', `Token expira em: ${exp.toLocaleString()}\nUsuário: ${payload.username || payload.email || 'N/A'}`);
+                        } else {
+                            addStatus('Token Expirado', 'error', `Token expirou em: ${exp.toLocaleString()}`);
+                        }
+                    } catch (e) {
+                        addStatus('Token Inválido', 'error', 'Não foi possível decodificar o token JWT');
+                    }
+                } else {
+                    addStatus('Token Ausente', 'error', 'Nenhum token encontrado no localStorage');
+                }
+                
+                // Verificar outros dados do localStorage
+                const keys = Object.keys(localStorage);
+                if (keys.length > 0) {
+                    addStatus('Dados no localStorage', 'success', `Chaves encontradas: ${keys.join(', ')}`);
+                } else {
+                    addStatus('localStorage Vazio', 'warning', 'Nenhum dado encontrado no localStorage');
+                }
+                
+            } catch (error) {
+                addStatus('Erro ao Verificar', 'error', `Erro: ${error.message}`);
+            }
+        }
+        
+        async function fazerLogin() {
+            try {
+                const response = await fetch('http://localhost:5000/api/users/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: 'admin@crm.com',
+                        password: 'admin123'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.token) {
+                    localStorage.setItem('token', data.token);
+                    addStatus('Login Realizado', 'success', 'Token salvo no localStorage com sucesso!');
+                    setTimeout(verificarStatus, 500);
+                } else {
+                    addStatus('Erro no Login', 'error', `Erro: ${data.message || 'Falha na autenticação'}`);
+                }
+            } catch (error) {
+                addStatus('Erro de Conexão', 'error', `Erro: ${error.message}`);
+            }
+        }
+        
+        function abrirApp() {
+            window.open('http://localhost:3000/medicos-disparo', '_blank');
+        }
+        
+        function limparDados() {
+            localStorage.clear();
+            addStatus('Dados Limpos', 'success', 'Todos os dados do localStorage foram removidos');
+        }
+        
+        // Verificar status automaticamente ao carregar
+        verificarStatus();
+    </script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Frontend - APIs</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .result { margin: 10px 0; padding: 10px; border: 1px solid #ccc; }
+        .success { background-color: #d4edda; }
+        .error { background-color: #f8d7da; }
+        button { margin: 5px; padding: 10px; }
+        .token-info { background-color: #e2e3e5; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Debug Frontend - Teste das APIs</h1>
+    
+    <div class="token-info">
+        <h3>Informações do Token:</h3>
+        <div id="token-info"></div>
+        <button onclick="verificarToken()">Verificar Token</button>
+        <button onclick="limparToken()">Limpar Token</button>
+    </div>
+    
+    <div>
+        <button onclick="fazerLogin()">1. Fazer Login</button>
+        <button onclick="testarEspecialidades()">2. Testar Especialidades</button>
+        <button onclick="testarEstados()">3. Testar Estados</button>
+        <button onclick="testarTemplates()">4. Testar Templates</button>
+        <button onclick="testarTodosComAxios()">5. Testar com Axios (como frontend)</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        // Configurar axios como no frontend
+        const api = axios.create({
+            baseURL: 'http://localhost:5000/api',
+            timeout: 30000,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        });
+        
+        // Interceptor igual ao do frontend
+        api.interceptors.request.use(
+            (config) => {
+                const publicRoutes = ['/users/login', '/users/register', '/users/forgotpassword'];
+                const isPublicRoute = publicRoutes.some(route => config.url.includes(route));
+                
+                if (!isPublicRoute) {
+                    const token = localStorage.getItem('token');
+                    if (token) {
+                        if (token.trim() && token !== 'null' && token !== 'undefined') {
+                            config.headers.Authorization = `Bearer ${token}`;
+                            console.log('🔑 Token adicionado ao header:', token.substring(0, 50) + '...');
+                        } else {
+                            localStorage.removeItem('token');
+                            console.log('❌ Token inválido removido');
+                            window.location.href = '/login';
+                            return Promise.reject(new Error('Token inválido'));
+                        }
+                    } else {
+                        console.log('⚠️ Nenhum token encontrado para rota privada');
+                    }
+                }
+                return config;
+            },
+            (error) => {
+                return Promise.reject(error);
+            }
+        );
+        
+        api.interceptors.response.use(
+            (response) => {
+                return response;
+            },
+            (error) => {
+                if (error.response?.status === 401) {
+                    localStorage.removeItem('token');
+                    console.log('❌ Token expirado/inválido, removido do localStorage');
+                }
+                return Promise.reject(error);
+            }
+        );
+        
+        function addResult(title, success, data) {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `result ${success ? 'success' : 'error'}`;
+            div.innerHTML = `<h3>${title}</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            results.appendChild(div);
+        }
+        
+        function verificarToken() {
+            const token = localStorage.getItem('token');
+            const tokenInfo = document.getElementById('token-info');
+            
+            if (token) {
+                tokenInfo.innerHTML = `
+                    <strong>Token encontrado:</strong><br>
+                    <small>${token.substring(0, 100)}...</small><br>
+                    <strong>Tamanho:</strong> ${token.length} caracteres
+                `;
+            } else {
+                tokenInfo.innerHTML = '<strong>Nenhum token encontrado no localStorage</strong>';
+            }
+        }
+        
+        function limparToken() {
+            localStorage.removeItem('token');
+            verificarToken();
+            addResult('Token Limpo', true, { message: 'Token removido do localStorage' });
+        }
+        
+        async function fazerLogin() {
+            try {
+                console.log('🔄 Fazendo login...');
+                const response = await api.post('/users/login', {
+                    username: 'admin@crm.com',
+                    password: 'admin123'
+                });
+                
+                console.log('✅ Login realizado:', response.data);
+                
+                if (response.data.token) {
+                    localStorage.setItem('token', response.data.token);
+                    addResult('Login', true, { message: 'Login realizado com sucesso!', token: response.data.token.substring(0, 50) + '...' });
+                    verificarToken();
+                } else {
+                    addResult('Login', false, { error: 'Token não retornado' });
+                }
+            } catch (error) {
+                console.error('❌ Erro no login:', error);
+                addResult('Login', false, { error: error.message, response: error.response?.data });
+            }
+        }
+        
+        async function testarEspecialidades() {
+            try {
+                console.log('🔄 Testando especialidades...');
+                const response = await api.get('/especialidades');
+                console.log('✅ Especialidades:', response.data);
+                addResult('Especialidades', true, response.data);
+            } catch (error) {
+                console.error('❌ Erro especialidades:', error);
+                addResult('Especialidades', false, { error: error.message, response: error.response?.data });
+            }
+        }
+        
+        async function testarEstados() {
+            try {
+                console.log('🔄 Testando estados...');
+                const response = await api.get('/estados');
+                console.log('✅ Estados:', response.data);
+                addResult('Estados', true, response.data);
+            } catch (error) {
+                console.error('❌ Erro estados:', error);
+                addResult('Estados', false, { error: error.message, response: error.response?.data });
+            }
+        }
+        
+        async function testarTemplates() {
+            try {
+                console.log('🔄 Testando templates...');
+                const response = await api.get('/templates/disparo');
+                console.log('✅ Templates:', response.data);
+                addResult('Templates', true, response.data);
+            } catch (error) {
+                console.error('❌ Erro templates:', error);
+                addResult('Templates', false, { error: error.message, response: error.response?.data });
+            }
+        }
+        
+        async function testarTodosComAxios() {
+            document.getElementById('results').innerHTML = '';
+            await fazerLogin();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            await testarEspecialidades();
+            await testarEstados();
+            await testarTemplates();
+        }
+        
+        // Verificar token ao carregar
+        verificarToken();
+    </script>
+</body>
+</html>

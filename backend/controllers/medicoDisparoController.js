@@ -3,6 +3,7 @@ const XLSX = require('xlsx');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { lerPlanilhaGoogleMedicos } = require('../services/googleSheetsService');
 
 // Configuração do multer para upload de arquivos
 const storage = multer.diskStorage({
@@ -344,13 +345,110 @@ exports.importarArquivo = async (req, res) => {
 // Sincronizar planilha (repetir último import)
 exports.sincronizarPlanilha = async (req, res) => {
   try {
-    // Implementar lógica para repetir último import ou sincronizar com Google Sheets
-    // Por enquanto, retorna mensagem de não implementado
-    res.status(501).json({ 
-      message: 'Sincronização com Google Sheets será implementada em versão futura' 
+    const { spreadsheetId } = req.body;
+    
+    if (!spreadsheetId) {
+      return res.status(400).json({ 
+        error: 'ID da planilha do Google Sheets é obrigatório' 
+      });
+    }
+
+    console.log('Iniciando sincronização com Google Sheets:', spreadsheetId);
+    
+    // Ler dados da planilha do Google Sheets
+    const dadosGoogleSheets = await lerPlanilhaGoogleMedicos(spreadsheetId);
+    
+    if (!dadosGoogleSheets || dadosGoogleSheets.length === 0) {
+      return res.json({
+        message: 'Nenhum dado encontrado na planilha',
+        resumo: { total: 0, inseridos: 0, atualizados: 0, ignorados: 0, erros: [] }
+      });
+    }
+
+    console.log('Dados extraídos do Google Sheets:', dadosGoogleSheets.length, 'linhas');
+    console.log('Primeira linha:', dadosGoogleSheets[0]);
+
+    let inseridos = 0;
+    let atualizados = 0;
+    let ignorados = 0;
+    const erros = [];
+
+    for (let i = 0; i < dadosGoogleSheets.length; i++) {
+      const linha = dadosGoogleSheets[i];
+      const numeroLinha = i + 2; // +2 porque começa na linha 1 e tem cabeçalho
+      
+      try {
+        console.log(`Processando linha ${numeroLinha}:`, linha);
+        const dadosProcessados = MedicoDisparo.processarDadosImportacao(linha);
+        console.log('Dados processados:', dadosProcessados);
+        
+        // Validação de campos obrigatórios
+        const errosValidacao = [];
+        
+        if (!dadosProcessados.nome || dadosProcessados.nome.trim() === '') {
+          errosValidacao.push('Nome é obrigatório');
+        }
+        
+        if (!dadosProcessados.telefone || dadosProcessados.telefone.trim() === '') {
+          errosValidacao.push('Telefone é obrigatório');
+        } else {
+          // Validar formato do telefone
+          const telefoneNormalizado = dadosProcessados.telefone.replace(/\D/g, '');
+          if (telefoneNormalizado.length < 10 || telefoneNormalizado.length > 13) {
+            errosValidacao.push('Telefone deve ter entre 10 e 13 dígitos');
+          }
+        }
+        
+        if (errosValidacao.length > 0) {
+          console.log(`Linha ${numeroLinha} ignorada - erros de validação:`, errosValidacao);
+          ignorados++;
+          erros.push(`Linha ${numeroLinha}: ${errosValidacao.join(', ')}`);
+          continue;
+        }
+
+        dadosProcessados.origem_registro = 'google_sheets';
+        
+        const telefoneNormalizado = dadosProcessados.telefone.replace(/\D/g, '');
+        console.log('Telefone normalizado:', telefoneNormalizado);
+        
+        const existente = await MedicoDisparo.findOne({ telefone: telefoneNormalizado });
+        console.log('Contato existente:', existente ? 'SIM' : 'NÃO');
+        
+        if (existente) {
+          await MedicoDisparo.upsertPorTelefone(dadosProcessados, req.user.id);
+          atualizados++;
+          console.log(`Linha ${numeroLinha}: Contato atualizado`);
+        } else {
+          await MedicoDisparo.upsertPorTelefone(dadosProcessados, req.user.id);
+          inseridos++;
+          console.log(`Linha ${numeroLinha}: Contato inserido`);
+        }
+      } catch (error) {
+        console.log(`ERRO no processamento da linha ${numeroLinha}:`, error.message);
+        console.log('Stack trace:', error.stack);
+        ignorados++;
+        erros.push(`Linha ${numeroLinha}: ${error.message}`);
+      }
+    }
+
+    res.json({
+      message: 'Sincronização com Google Sheets concluída',
+      resumo: {
+        total: dadosGoogleSheets.length,
+        inseridos,
+        atualizados,
+        ignorados,
+        erros: erros.slice(0, 10) // Limitar erros mostrados
+      }
     });
   } catch (error) {
     console.error('Erro na sincronização:', error);
+    if (error.message && error.message.includes('Planilha não encontrada')) {
+      return res.status(404).json({ error: 'Planilha do Google Sheets não encontrada' });
+    }
+    if (error.message && error.message.includes('Erro de autenticação')) {
+      return res.status(401).json({ error: 'Erro de autenticação com Google Sheets' });
+    }
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 };
@@ -414,6 +512,46 @@ exports.obterEstatisticas = async (req, res) => {
     });
   } catch (error) {
     console.error('Erro ao obter estatísticas:', error);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+};
+
+// Configurar Google Sheets
+exports.configurarGoogleSheets = async (req, res) => {
+  try {
+    const { spreadsheetId, range = 'Sheet1!A:Z' } = req.body;
+    
+    if (!spreadsheetId) {
+      return res.status(400).json({ 
+        error: 'ID da planilha do Google Sheets é obrigatório' 
+      });
+    }
+
+    // Validar se a planilha é acessível
+    try {
+      const dadosTeste = await lerPlanilhaGoogleMedicos(spreadsheetId, range);
+      
+      // Salvar configuração (aqui você pode implementar um modelo de configuração)
+      // Por enquanto, apenas retornamos sucesso com informações da planilha
+      
+      res.json({
+        message: 'Configuração do Google Sheets validada com sucesso',
+        spreadsheetId,
+        range,
+        preview: {
+          totalLinhas: dadosTeste ? dadosTeste.length : 0,
+          primeiraLinha: dadosTeste && dadosTeste.length > 0 ? dadosTeste[0] : null
+        }
+      });
+    } catch (validationError) {
+      console.error('Erro na validação da planilha:', validationError);
+      return res.status(400).json({ 
+        error: 'Não foi possível acessar a planilha. Verifique o ID e as permissões.',
+        details: validationError.message
+      });
+    }
+  } catch (error) {
+    console.error('Erro ao configurar Google Sheets:', error);
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 };

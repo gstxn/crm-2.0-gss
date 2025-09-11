@@ -355,12 +355,14 @@ const KanbanView: React.FC<KanbanViewProps> = () => {
               .find(card => card.id === activeId);
             
             if (draggedCard) {
-              // Convert labels to string array if they are objects
+              // Ensure labels are in the correct format
               const normalizedCard = {
                 ...draggedCard,
                 labels: Array.isArray(draggedCard.labels) 
                   ? draggedCard.labels.map(label => 
-                      typeof label === 'string' ? label : label.name
+                      typeof label === 'string' 
+                        ? { name: label, color: '#gray' } 
+                        : label
                     )
                   : []
               };

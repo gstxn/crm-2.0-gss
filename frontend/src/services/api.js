@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Configuração base da API
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 // Instância do axios com configurações padrão
 const api = axios.create({
@@ -15,16 +15,22 @@ const api = axios.create({
 // Interceptor para adicionar token de autenticação
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      // Verificar se o token não está vazio ou malformado
-      if (token.trim() && token !== 'null' && token !== 'undefined') {
-        config.headers.Authorization = `Bearer ${token}`;
-      } else {
-        // Remover token inválido
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-        return Promise.reject(new Error('Token inválido'));
+    // Rotas que não precisam de token
+    const publicRoutes = ['/users/login', '/users/register', '/users/forgotpassword'];
+    const isPublicRoute = publicRoutes.some(route => config.url.includes(route));
+    
+    if (!isPublicRoute) {
+      const token = localStorage.getItem('token');
+      if (token) {
+        // Verificar se o token não está vazio ou malformado
+        if (token.trim() && token !== 'null' && token !== 'undefined') {
+          config.headers.Authorization = `Bearer ${token}`;
+        } else {
+          // Remover token inválido
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return Promise.reject(new Error('Token inválido'));
+        }
       }
     }
     return config;
@@ -174,7 +180,7 @@ export const disparoService = {
 export const authService = {
   // Login
   login: async (email, senha) => {
-    const response = await api.post('/users/login', { email, senha });
+    const response = await api.post('/users/login', { username: email, password: senha });
     if (response.data.token) {
       localStorage.setItem('token', response.data.token);
     }
@@ -187,6 +193,18 @@ export const authService = {
     window.location.href = '/login';
   },
 
+  // Registro
+  register: async (userData) => {
+    const response = await api.post('/users/register', userData);
+    return response.data;
+  },
+
+  // Esqueci a senha
+  forgotPassword: async (email) => {
+    const response = await api.post('/users/forgotpassword', { email });
+    return response.data;
+  },
+
   // Verificar se está autenticado
   isAuthenticated: () => {
     return !!localStorage.getItem('token');
@@ -195,6 +213,60 @@ export const authService = {
   // Obter usuário atual
   getCurrentUser: async () => {
     const response = await api.get('/users/me');
+    return response.data;
+  },
+};
+
+// Serviços para utilitários (especialidades, estados, cidades)
+export const utilsService = {
+  // Obter especialidades
+  obterEspecialidades: async () => {
+    const response = await api.get('/especialidades');
+    return response.data;
+  },
+
+  // Obter estados
+  obterEstados: async () => {
+    const response = await api.get('/estados');
+    return response.data;
+  },
+
+  // Obter cidades por estado
+  obterCidadesPorEstado: async (estado) => {
+    const response = await api.get(`/cidades/${estado}`);
+    return response.data;
+  },
+};
+
+// Serviços para templates
+export const templateService = {
+  // Obter templates de disparo
+  obterTemplatesDisparo: async () => {
+    const response = await api.get('/templates/disparo');
+    return response.data;
+  },
+
+  // Obter template específico
+  obterTemplate: async (id) => {
+    const response = await api.get(`/templates/disparo/${id}`);
+    return response.data;
+  },
+
+  // Criar template
+  criarTemplate: async (templateData) => {
+    const response = await api.post('/templates/disparo', templateData);
+    return response.data;
+  },
+
+  // Atualizar template
+  atualizarTemplate: async (id, templateData) => {
+    const response = await api.put(`/templates/disparo/${id}`, templateData);
+    return response.data;
+  },
+
+  // Deletar template
+  deletarTemplate: async (id) => {
+    const response = await api.delete(`/templates/disparo/${id}`);
     return response.data;
   },
 };

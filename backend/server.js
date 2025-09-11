@@ -17,6 +17,8 @@ const KANBAN_ENABLED = process.env.KANBAN_ENABLED !== 'false';
 // Conectar ao banco de dados
 if (process.env.NODE_ENV !== 'test') {
   connectDB();
+} else {
+  console.log('MongoDB connection disabled for test environment');
 }
 
 // Inicializar o app Express
@@ -102,10 +104,25 @@ app.use((err, req, res, next) => {
 // Definir porta e iniciar o servidor
 const PORT = process.env.PORT || 5000;
 
+// Inicializar WhatsApp Service automaticamente (temporariamente desabilitado)
+// const WhatsAppService = require('./services/whatsappService');
+// const whatsappService = new WhatsAppService();
+
 // Inicia servidor apenas quando este arquivo é executado diretamente (evita conflito em testes)
 if (require.main === module && process.env.NODE_ENV !== 'production') {
-  app.listen(PORT, () => {
+  app.listen(PORT, async () => {
     console.log(`Servidor rodando em modo ${process.env.NODE_ENV} na porta ${PORT}`);
+    
+    // Inicializar WhatsApp automaticamente (temporariamente desabilitado para evitar travamento)
+    /*
+    try {
+      console.log('Inicializando WhatsApp...');
+      await whatsappService.initialize();
+      console.log('WhatsApp inicializado com sucesso!');
+    } catch (error) {
+      console.error('Erro ao inicializar WhatsApp:', error.message);
+    }
+    */
   });
 }
 

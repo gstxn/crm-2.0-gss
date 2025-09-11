@@ -24,5 +24,6 @@ router.post('/acao-massa', authenticateToken, authorizeDisparo('mass_action'), m
 // Rotas para importação (operador_disparo, admin)
 router.post('/importar', authenticateToken, authorizeDisparo('import'), medicoDisparoController.uploadArquivo, medicoDisparoController.importarArquivo);
 router.post('/sincronizar', authenticateToken, authorizeDisparo('import'), medicoDisparoController.sincronizarPlanilha);
+router.post('/configurar-google-sheets', authenticateToken, authorizeDisparo('import'), medicoDisparoController.configurarGoogleSheets);
 
 module.exports = router;

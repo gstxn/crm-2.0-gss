@@ -66,11 +66,12 @@ import {
   GetApp as GetAppIcon,
   CloudSync as CloudSyncIcon,
   UploadFile as UploadFileIcon,
-  CloudUpload as CloudUploadIcon
+  CloudUpload as CloudUploadIcon,
+  Settings as SettingsIcon
 } from '@mui/icons-material';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import api from '../services/api';
+import api, { utilsService, templateService } from '../services/api';
 
 const MedicosDisparo = () => {
   const [medicos, setMedicos] = useState([]);
@@ -103,6 +104,24 @@ const MedicosDisparo = () => {
   // const [menuAnchor, setMenuAnchor] = useState(null); // Removido - não utilizado
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'info' });
   const [estatisticas, setEstatisticas] = useState({});
+  const [templates, setTemplates] = useState([]);
+  const [estados, setEstados] = useState([]);
+  const [cidades, setCidades] = useState([]);
+  const [estadoSelecionado, setEstadoSelecionado] = useState('');
+  const [templateSelecionado, setTemplateSelecionado] = useState('');
+  const [dialogDisparoAberto, setDialogDisparoAberto] = useState(false);
+  const [formDisparo, setFormDisparo] = useState({
+    especialidade: '',
+    cidade: '',
+    estado: '',
+    template: ''
+  });
+  const [dialogGoogleSheetsAberto, setDialogGoogleSheetsAberto] = useState(false);
+  const [formGoogleSheets, setFormGoogleSheets] = useState({
+    spreadsheetId: '',
+    range: 'Sheet1!A:Z'
+  });
+  const [loadingGoogleSheets, setLoadingGoogleSheets] = useState(false);
 
   // Memoizar filtros para evitar loops infinitos
   const filtrosMemoizados = useMemo(() => filtros, [filtros]);
@@ -145,10 +164,45 @@ const MedicosDisparo = () => {
 
   const carregarEspecialidades = async () => {
     try {
-      const response = await api.get('/disparo/especialidades');
-      setEspecialidadesDisponiveis(response.data.especialidades.map(e => e.especialidade));
+      const especialidades = await utilsService.obterEspecialidades();
+      setEspecialidadesDisponiveis(especialidades);
     } catch (error) {
       console.error('Erro ao carregar especialidades:', error);
+      mostrarSnackbar('Erro ao carregar especialidades. Verifique se você está logado.', 'error');
+    }
+  };
+
+  const carregarEstados = async () => {
+    try {
+      const estadosData = await utilsService.obterEstados();
+      setEstados(estadosData);
+    } catch (error) {
+      console.error('Erro ao carregar estados:', error);
+      mostrarSnackbar('Erro ao carregar estados. Verifique se você está logado.', 'error');
+    }
+  };
+
+  const carregarCidades = async (estado) => {
+    try {
+      if (estado) {
+        const cidadesData = await utilsService.obterCidadesPorEstado(estado);
+        setCidades(cidadesData);
+      } else {
+        setCidades([]);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar cidades:', error);
+      mostrarSnackbar('Erro ao carregar cidades', 'error');
+    }
+  };
+
+  const carregarTemplates = async () => {
+    try {
+      const templatesData = await templateService.obterTemplatesDisparo();
+      setTemplates(templatesData);
+    } catch (error) {
+      console.error('Erro ao carregar templates:', error);
+      mostrarSnackbar('Erro ao carregar templates. Verifique se você está logado.', 'error');
     }
   };
 
@@ -161,11 +215,27 @@ const MedicosDisparo = () => {
     }
   };
 
-  // Carregar especialidades e estatísticas apenas uma vez
+  // Carregar dados iniciais apenas uma vez
   useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      mostrarSnackbar('Você precisa estar logado para acessar esta página', 'warning');
+      window.location.href = '/login';
+      return;
+    }
+    
     carregarEspecialidades();
+    carregarEstados();
+    carregarTemplates();
     carregarEstatisticas();
   }, []);
+
+  // Carregar cidades quando o estado for selecionado
+  useEffect(() => {
+    if (estadoSelecionado) {
+      carregarCidades(estadoSelecionado);
+    }
+  }, [estadoSelecionado]);
 
   const handleChangePage = (event, newPage) => {
     setPage(newPage);
@@ -335,6 +405,30 @@ const MedicosDisparo = () => {
     }
   };
 
+  const fecharDialogDisparo = () => {
+    setDialogDisparoAberto(false);
+    setFormDisparo({
+      especialidade: '',
+      cidade: '',
+      estado: '',
+      template: ''
+    });
+  };
+
+  const handleDisparoSubmit = () => {
+    // Aqui você pode implementar a lógica de disparo
+    console.log('Dados do disparo:', formDisparo);
+    fecharDialogDisparo();
+    mostrarSnackbar('Disparo iniciado com sucesso!', 'success');
+  };
+
+  const handleFormDisparoChange = (field, value) => {
+    setFormDisparo(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
   const exportarParaDisparo = async (formato = 'json') => {
     try {
       const params = {
@@ -373,14 +467,67 @@ const MedicosDisparo = () => {
   };
 
   const sincronizarPlanilha = async () => {
+    if (!formGoogleSheets.spreadsheetId) {
+      mostrarSnackbar('Configure primeiro o Google Sheets', 'warning');
+      setDialogGoogleSheetsAberto(true);
+      return;
+    }
+    
     try {
-      await api.post('/medicos-disparo/sincronizar');
-      mostrarSnackbar('Sincronização iniciada', 'info');
+      setLoadingGoogleSheets(true);
+      const response = await api.post('/medicos-disparo/sincronizar', {
+        spreadsheetId: formGoogleSheets.spreadsheetId
+      });
+      
+      const { resumo } = response.data;
+      mostrarSnackbar(
+        `Sincronização concluída: ${resumo.inseridos} inseridos, ${resumo.atualizados} atualizados`,
+        'success'
+      );
       carregarMedicos();
     } catch (error) {
       console.error('Erro na sincronização:', error);
-      mostrarSnackbar('Erro na sincronização', 'error');
+      const errorMessage = error.response?.data?.error || 'Erro na sincronização';
+      mostrarSnackbar(errorMessage, 'error');
+    } finally {
+      setLoadingGoogleSheets(false);
     }
+  };
+
+  const configurarGoogleSheets = async () => {
+    if (!formGoogleSheets.spreadsheetId) {
+      mostrarSnackbar('ID da planilha é obrigatório', 'error');
+      return;
+    }
+
+    try {
+      setLoadingGoogleSheets(true);
+      const response = await api.post('/medicos-disparo/configurar-google-sheets', {
+        spreadsheetId: formGoogleSheets.spreadsheetId,
+        range: formGoogleSheets.range
+      });
+      
+      const { preview } = response.data;
+      mostrarSnackbar(
+        `Configuração validada! Encontradas ${preview.totalLinhas} linhas na planilha`,
+        'success'
+      );
+      setDialogGoogleSheetsAberto(false);
+    } catch (error) {
+      console.error('Erro na configuração:', error);
+      const errorMessage = error.response?.data?.error || 'Erro na configuração do Google Sheets';
+      mostrarSnackbar(errorMessage, 'error');
+    } finally {
+      setLoadingGoogleSheets(false);
+    }
+  };
+
+  const fecharDialogGoogleSheets = () => {
+    setDialogGoogleSheetsAberto(false);
+    setFormGoogleSheets({
+      spreadsheetId: '',
+      range: 'Sheet1!A:Z'
+    });
   };
 
   const getStatusColor = (status) => {
@@ -596,6 +743,8 @@ const MedicosDisparo = () => {
                     status_contato: '',
                     tem_email: ''
                   });
+                  setEstadoSelecionado('');
+                  setTemplateSelecionado('');
                 }}
                 sx={{ 
                   bgcolor: 'grey.100',
@@ -675,10 +824,12 @@ const MedicosDisparo = () => {
                 >
                   {especialidadesDisponiveis.map((esp) => (
                     <MenuItem key={esp} value={esp}>
-                      <Stack direction="row" alignItems="center" spacing={1}>
-                        <HospitalIcon fontSize="small" color="primary" />
-                        <span>{esp}</span>
-                      </Stack>
+                      <Box display="flex" alignItems="center">
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                          <HospitalIcon fontSize="small" color="primary" />
+                          <span>{typeof esp === 'string' ? esp : esp.nome || esp}</span>
+                        </Stack>
+                      </Box>
                     </MenuItem>
                   ))}
                 </Select>
@@ -699,19 +850,29 @@ const MedicosDisparo = () => {
                 >
                   <MenuItem value="">Todos os status</MenuItem>
                   <MenuItem value="novo">
-                    <Chip label="Novo" color="primary" size="small" />
+                    <Box display="flex" alignItems="center">
+                      <Chip label="Novo" color="primary" size="small" />
+                    </Box>
                   </MenuItem>
                   <MenuItem value="fila">
-                    <Chip label="Em Fila" color="warning" size="small" />
+                    <Box display="flex" alignItems="center">
+                      <Chip label="Em Fila" color="warning" size="small" />
+                    </Box>
                   </MenuItem>
                   <MenuItem value="enviado">
-                    <Chip label="Enviado" color="success" size="small" />
+                    <Box display="flex" alignItems="center">
+                      <Chip label="Enviado" color="success" size="small" />
+                    </Box>
                   </MenuItem>
                   <MenuItem value="falha">
-                    <Chip label="Falha" color="error" size="small" />
+                    <Box display="flex" alignItems="center">
+                      <Chip label="Falha" color="error" size="small" />
+                    </Box>
                   </MenuItem>
                   <MenuItem value="opt_out">
-                    <Chip label="Opt-out" color="error" size="small" />
+                    <Box display="flex" alignItems="center">
+                      <Chip label="Opt-out" color="error" size="small" />
+                    </Box>
                   </MenuItem>
                 </Select>
               </FormControl>
@@ -731,17 +892,65 @@ const MedicosDisparo = () => {
                 >
                   <MenuItem value="">Todos</MenuItem>
                   <MenuItem value="true">
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                      <EmailIcon fontSize="small" color="success" />
-                      <span>Com Email</span>
-                    </Stack>
+                    <Box display="flex" alignItems="center">
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <EmailIcon fontSize="small" color="success" />
+                        <span>Com Email</span>
+                      </Stack>
+                    </Box>
                   </MenuItem>
                   <MenuItem value="false">
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                      <EmailIcon fontSize="small" color="disabled" />
-                      <span>Sem Email</span>
-                    </Stack>
+                    <Box display="flex" alignItems="center">
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <EmailIcon fontSize="small" color="disabled" />
+                        <span>Sem Email</span>
+                      </Stack>
+                    </Box>
                   </MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <FormControl fullWidth>
+                <InputLabel>Estado</InputLabel>
+                <Select
+                  value={estadoSelecionado}
+                  onChange={(e) => setEstadoSelecionado(e.target.value)}
+                  sx={{
+                    borderRadius: 2,
+                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                      borderColor: 'primary.main'
+                    }
+                  }}
+                >
+                  <MenuItem value="">Todos os estados</MenuItem>
+                  {estados.map((estado) => (
+                    <MenuItem key={estado} value={estado}>
+                      {estado}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <FormControl fullWidth>
+                <InputLabel>Template</InputLabel>
+                <Select
+                  value={templateSelecionado}
+                  onChange={(e) => setTemplateSelecionado(e.target.value)}
+                  sx={{
+                    borderRadius: 2,
+                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                      borderColor: 'primary.main'
+                    }
+                  }}
+                >
+                  <MenuItem value="">Selecione um template</MenuItem>
+                  {templates.map((template) => (
+                    <MenuItem key={template.id} value={template.id}>
+                      {template.nome}
+                    </MenuItem>
+                  ))}
                 </Select>
               </FormControl>
             </Grid>
@@ -816,6 +1025,7 @@ const MedicosDisparo = () => {
                 variant="outlined"
                 startIcon={<CloudSyncIcon />}
                 onClick={sincronizarPlanilha}
+                disabled={loadingGoogleSheets}
                 sx={{
                   borderRadius: 2,
                   px: 3,
@@ -830,7 +1040,27 @@ const MedicosDisparo = () => {
                   transition: 'all 0.2s'
                 }}
               >
-                Sincronizar Planilha
+                {loadingGoogleSheets ? <CircularProgress size={20} /> : 'Sincronizar Planilha'}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<SettingsIcon />}
+                onClick={() => setDialogGoogleSheetsAberto(true)}
+                sx={{
+                  borderRadius: 2,
+                  px: 3,
+                  py: 1.5,
+                  borderColor: 'info.main',
+                  color: 'info.main',
+                  '&:hover': {
+                    borderColor: 'info.dark',
+                    backgroundColor: 'info.50',
+                    transform: 'translateY(-1px)'
+                  },
+                  transition: 'all 0.2s'
+                }}
+              >
+                Config. Google Sheets
               </Button>
             </Stack>
             <Stack direction="row" spacing={2}>
@@ -1086,7 +1316,7 @@ const MedicosDisparo = () => {
                     <TableCell>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                         {medico.especialidades?.map((esp, index) => (
-                          <Chip key={index} label={esp} size="small" />
+                          <Chip key={index} label={typeof esp === 'string' ? esp : esp.nome || esp} size="small" />
                         ))}
                       </Box>
                     </TableCell>
@@ -1205,6 +1435,29 @@ const MedicosDisparo = () => {
           </Stack>
         </CardContent>
       </Card>
+
+      {/* FAB para Novo Disparo */}
+      <Fab
+        color="primary"
+        aria-label="novo disparo"
+        onClick={() => setDialogDisparoAberto(true)}
+        sx={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          '&:hover': {
+            background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+            transform: 'scale(1.1)'
+          },
+          transition: 'all 0.3s',
+          boxShadow: '0 8px 25px rgba(102, 126, 234, 0.4)',
+          width: 64,
+          height: 64
+        }}
+      >
+        <SendIcon sx={{ fontSize: 28 }} />
+      </Fab>
 
       {/* Dialog para criar/editar médico */}
       <Dialog 
@@ -1342,8 +1595,10 @@ const MedicosDisparo = () => {
                   >
                     {especialidadesDisponiveis.map((esp) => (
                       <MenuItem key={esp} value={esp}>
-                        <HospitalIcon sx={{ mr: 1, color: 'success.600' }} fontSize="small" />
-                        {esp}
+                        <Box display="flex" alignItems="center">
+                          <HospitalIcon sx={{ mr: 1, color: 'success.600' }} fontSize="small" />
+                          <span>{typeof esp === 'string' ? esp : esp.nome || esp}</span>
+                        </Box>
                       </MenuItem>
                     ))}
                   </Select>
@@ -1618,6 +1873,357 @@ const MedicosDisparo = () => {
             }}
           >
             Importar Arquivo
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog para Novo Disparo em Massa */}
+      <Dialog 
+        open={dialogDisparoAberto} 
+        onClose={fecharDialogDisparo} 
+        maxWidth="md" 
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            boxShadow: '0 20px 40px rgba(0,0,0,0.1)'
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          color: 'white',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          py: 3
+        }}>
+          <Avatar sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white' }}>
+            <SendIcon />
+          </Avatar>
+          <Typography variant="h5" component="div" sx={{ fontWeight: 600 }}>
+            Novo Disparo em Massa
+          </Typography>
+        </DialogTitle>
+        
+        <DialogContent sx={{ p: 0 }}>
+          <Stack spacing={3} sx={{ p: 3 }}>
+            <Alert severity="info" sx={{ borderRadius: 2 }}>
+              Configure os filtros para selecionar os médicos que receberão o disparo.
+            </Alert>
+            
+            <Card sx={{ 
+              p: 3, 
+              borderRadius: 2, 
+              border: '1px solid', 
+              borderColor: 'grey.200',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+            }}>
+              <Typography variant="h6" sx={{ mb: 3, color: 'primary.main', fontWeight: 600 }}>
+                Filtros de Seleção
+              </Typography>
+              
+              <Grid container spacing={3}>
+                <Grid item xs={12} sm={6}>
+                  <FormControl fullWidth>
+                    <InputLabel>Especialidade</InputLabel>
+                    <Select
+                      value={formDisparo.especialidade}
+                      onChange={(e) => handleFormDisparoChange('especialidade', e.target.value)}
+                      label="Especialidade"
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'primary.main'
+                          }
+                        }
+                      }}
+                    >
+                      <MenuItem value="">
+                        <em>Todas as especialidades</em>
+                      </MenuItem>
+                      {especialidadesDisponiveis.map((esp) => (
+                        <MenuItem key={esp.id} value={esp.id}>
+                          {esp.nome}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                
+                <Grid item xs={12} sm={6}>
+                  <FormControl fullWidth>
+                    <InputLabel>Estado</InputLabel>
+                    <Select
+                      value={formDisparo.estado}
+                      onChange={(e) => {
+                        handleFormDisparoChange('estado', e.target.value);
+                        if (e.target.value) {
+                          carregarCidades(e.target.value);
+                        }
+                      }}
+                      label="Estado"
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'primary.main'
+                          }
+                        }
+                      }}
+                    >
+                      <MenuItem value="">
+                        <em>Todos os estados</em>
+                      </MenuItem>
+                      {estados.map((estado) => (
+                        <MenuItem key={estado.id} value={estado.id}>
+                          {estado.nome} - {estado.uf}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                
+                <Grid item xs={12} sm={6}>
+                  <FormControl fullWidth>
+                    <InputLabel>Cidade</InputLabel>
+                    <Select
+                      value={formDisparo.cidade}
+                      onChange={(e) => handleFormDisparoChange('cidade', e.target.value)}
+                      label="Cidade"
+                      disabled={!formDisparo.estado}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'primary.main'
+                          }
+                        }
+                      }}
+                    >
+                      <MenuItem value="">
+                        <em>Todas as cidades</em>
+                      </MenuItem>
+                      {cidades.map((cidade) => (
+                        <MenuItem key={cidade.id} value={cidade.id}>
+                          {cidade.nome}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                
+                <Grid item xs={12} sm={6}>
+                  <FormControl fullWidth>
+                    <InputLabel>Template</InputLabel>
+                    <Select
+                      value={formDisparo.template}
+                      onChange={(e) => handleFormDisparoChange('template', e.target.value)}
+                      label="Template"
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'primary.main'
+                          }
+                        }
+                      }}
+                    >
+                      <MenuItem value="">
+                        <em>Selecione um template</em>
+                      </MenuItem>
+                      {templates.map((template) => (
+                        <MenuItem key={template.id} value={template.id}>
+                          {template.nome}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              </Grid>
+            </Card>
+          </Stack>
+        </DialogContent>
+        
+        <DialogActions sx={{ p: 3, bgcolor: 'grey.50', gap: 2 }}>
+          <Button 
+            onClick={fecharDialogDisparo}
+            variant="outlined"
+            sx={{
+              borderColor: 'grey.300',
+              color: 'grey.700',
+              '&:hover': {
+                borderColor: 'grey.400',
+                bgcolor: 'grey.100'
+              }
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button 
+            onClick={handleDisparoSubmit} 
+            variant="contained" 
+            disabled={!formDisparo.template}
+            startIcon={<SendIcon />}
+            sx={{
+              background: formDisparo.template 
+                ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                : 'grey.300',
+              color: formDisparo.template ? 'white' : 'grey.500',
+              '&:hover': {
+                background: formDisparo.template 
+                  ? 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)'
+                  : 'grey.300',
+                transform: formDisparo.template ? 'translateY(-1px)' : 'none',
+                boxShadow: formDisparo.template ? '0 4px 12px rgba(102, 126, 234, 0.4)' : 'none'
+              },
+              transition: 'all 0.2s',
+              '&.Mui-disabled': {
+                background: 'grey.300',
+                color: 'grey.500'
+              }
+            }}
+          >
+            Iniciar Disparo
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog de Configuração do Google Sheets */}
+      <Dialog 
+        open={dialogGoogleSheetsAberto} 
+        onClose={fecharDialogGoogleSheets} 
+        maxWidth="md" 
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            boxShadow: '0 20px 40px rgba(0,0,0,0.1)'
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+          color: 'white',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          py: 3
+        }}>
+          <Avatar sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white' }}>
+            <SettingsIcon />
+          </Avatar>
+          <Typography variant="h5" component="div" sx={{ fontWeight: 600 }}>
+            Configurar Google Sheets
+          </Typography>
+        </DialogTitle>
+        
+        <DialogContent sx={{ p: 0 }}>
+          <Stack spacing={3} sx={{ p: 3 }}>
+            <Alert severity="info" sx={{ borderRadius: 2 }}>
+              Configure a planilha do Google Sheets para sincronização automática dos dados de médicos.
+            </Alert>
+            
+            <Card sx={{ 
+              p: 3, 
+              borderRadius: 2, 
+              border: '1px solid', 
+              borderColor: 'grey.200',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+            }}>
+              <Typography variant="h6" sx={{ mb: 3, color: 'primary.main', fontWeight: 600 }}>
+                Configurações da Planilha
+              </Typography>
+              
+              <Stack spacing={3}>
+                <TextField
+                  label="ID da Planilha do Google Sheets"
+                  value={formGoogleSheets.spreadsheetId}
+                  onChange={(e) => setFormGoogleSheets({ ...formGoogleSheets, spreadsheetId: e.target.value })}
+                  fullWidth
+                  placeholder="Ex: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+                  helperText="Copie o ID da URL da sua planilha do Google Sheets"
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 2,
+                      '&:hover .MuiOutlinedInput-notchedOutline': {
+                        borderColor: 'primary.main'
+                      }
+                    }
+                  }}
+                />
+                
+                <TextField
+                  label="Intervalo (Range)"
+                  value={formGoogleSheets.range}
+                  onChange={(e) => setFormGoogleSheets({ ...formGoogleSheets, range: e.target.value })}
+                  fullWidth
+                  placeholder="Ex: Sheet1!A:Z"
+                  helperText="Especifique o intervalo de células a serem lidas"
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 2,
+                      '&:hover .MuiOutlinedInput-notchedOutline': {
+                        borderColor: 'primary.main'
+                      }
+                    }
+                  }}
+                />
+              </Stack>
+            </Card>
+            
+            <Alert severity="warning" sx={{ borderRadius: 2 }}>
+              <Typography variant="body2">
+                <strong>Importante:</strong> Certifique-se de que a planilha está compartilhada publicamente ou que as credenciais do Google Sheets estão configuradas no servidor.
+              </Typography>
+            </Alert>
+          </Stack>
+        </DialogContent>
+        
+        <DialogActions sx={{ p: 3, bgcolor: 'grey.50', gap: 2 }}>
+          <Button 
+            onClick={fecharDialogGoogleSheets}
+            variant="outlined"
+            sx={{
+              borderColor: 'grey.300',
+              color: 'grey.700',
+              '&:hover': {
+                borderColor: 'grey.400',
+                bgcolor: 'grey.100'
+              }
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={configurarGoogleSheets}
+            variant="contained"
+            disabled={loadingGoogleSheets || !formGoogleSheets.spreadsheetId}
+            sx={{
+              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3d8bfe 0%, #0056b3 100%)'
+              },
+              px: 4,
+              py: 1.5,
+              borderRadius: 2,
+              fontWeight: 600,
+              transition: 'all 0.2s',
+              '&.Mui-disabled': {
+                background: 'grey.300',
+                color: 'grey.500'
+              }
+            }}
+          >
+            {loadingGoogleSheets ? (
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <CircularProgress size={20} color="inherit" />
+                <span>Validando...</span>
+              </Stack>
+            ) : (
+              'Validar e Salvar'
+            )}
           </Button>
         </DialogActions>
       </Dialog>

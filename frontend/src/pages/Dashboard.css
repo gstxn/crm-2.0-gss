@@ -125,6 +125,7 @@
   margin: 0;
   font-weight: var(--font-weight-bold);
   background: linear-gradient(45deg, var(--primary-color), var(--primary-dark));
+  background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   position: relative;

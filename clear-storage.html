@@ -1,34 +1,75 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-    <title>Limpar Storage - CRM</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Limpar Storage</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        .container {
+            text-align: center;
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .success {
+            color: green;
+            margin-top: 10px;
+        }
+    </style>
 </head>
 <body>
-    <h1>Limpeza do LocalStorage</h1>
-    <button onclick="clearStorage()">Limpar Storage e Ir para Login</button>
-    <div id="status"></div>
-    
+    <div class="container">
+        <h2>Limpar Storage do Navegador</h2>
+        <p>Clique no botão abaixo para limpar todos os dados armazenados (localStorage e sessionStorage)</p>
+        <button onclick="clearStorage()">Limpar Storage</button>
+        <button onclick="goToLogin()">Ir para Login</button>
+        <div id="message"></div>
+    </div>
+
     <script>
         function clearStorage() {
-            // Limpar todo o localStorage
-            localStorage.clear();
-            
-            // Limpar sessionStorage também
-            sessionStorage.clear();
-            
-            // Mostrar status
-            document.getElementById('status').innerHTML = '<p style="color: green;">Storage limpo com sucesso!</p>';
-            
-            // Redirecionar para o frontend após 2 segundos
-            setTimeout(() => {
-                window.location.href = 'http://localhost:3000/login';
-            }, 2000);
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+                document.getElementById('message').innerHTML = '<div class="success">✅ Storage limpo com sucesso!</div>';
+                console.log('Storage cleared successfully');
+            } catch (error) {
+                document.getElementById('message').innerHTML = '<div style="color: red;">❌ Erro ao limpar storage: ' + error.message + '</div>';
+                console.error('Error clearing storage:', error);
+            }
         }
-        
-        // Executar automaticamente ao carregar a página
+
+        function goToLogin() {
+            window.location.href = 'http://localhost:3000';
+        }
+
+        // Auto-clear storage when page loads
         window.onload = function() {
             clearStorage();
-        };
+        }
     </script>
 </body>
 </html>

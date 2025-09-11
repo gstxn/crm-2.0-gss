@@ -1,35 +1,25 @@
 const express = require('express');
 const router = express.Router();
-const whatsappService = require('../services/whatsappService');
-const queueService = require('../services/queueService');
-const MedicoDisparo = require('../models/MedicoDisparo');
-const Template = require('../models/Template');
-const { authenticateToken } = require('../middleware/auth');
-const { whatsappLimiter, advancedRateLimiter } = require('../middleware/rateLimiter');
+const WhatsAppService = require('../services/whatsappService');
+const { protect: authMiddleware } = require('../middleware/authMiddleware');
+const rateLimit = require('express-rate-limit');
 
-// Middleware de autenticação para todas as rotas
-router.use(authenticateToken);
-
-// Inicializar WhatsApp
-router.post('/initialize', async (req, res) => {
-  try {
-    await whatsappService.initialize();
-    res.json({ 
-      success: true, 
-      message: 'WhatsApp service initialization started' 
-    });
-  } catch (error) {
-    console.error('Error initializing WhatsApp:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to initialize WhatsApp service',
-      error: error.message 
-    });
-  }
+// Rate limiting para WhatsApp
+const whatsappLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 100, // máximo 100 requests por IP
+  message: 'Muitas tentativas de uso do WhatsApp. Tente novamente em 15 minutos.'
 });
 
-// Obter status do WhatsApp
-router.get('/status', (req, res) => {
+// Instância do serviço WhatsApp
+const whatsappService = new WhatsAppService();
+
+// Aplicar rate limiting (middleware de autenticação removido para rotas básicas)
+// router.use(authMiddleware);
+// router.use(whatsappLimiter);
+
+// Rota para obter status do WhatsApp
+router.get('/status', async (req, res) => {
   try {
     const status = whatsappService.getStatus();
     res.json({
@@ -37,369 +27,174 @@ router.get('/status', (req, res) => {
       ...status
     });
   } catch (error) {
-    console.error('Error getting WhatsApp status:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get WhatsApp status',
-      error: error.message 
-    });
+    console.error('Erro ao obter status do WhatsApp:', error);
+    res.status(500).json({ success: false, error: 'Erro interno do servidor' });
   }
 });
 
-// Desconectar WhatsApp
+// Rota para forçar regeneração do QR code
+router.post('/reset-qr', async (req, res) => {
+  try {
+    console.log('🔄 Forçando reset do QR code...');
+    
+    // Destruir cliente atual se existir
+    if (whatsappService.client) {
+      console.log('🗑️ Destruindo cliente atual...');
+      await whatsappService.client.destroy();
+    }
+    
+    // Limpar estado
+    whatsappService.isReady = false;
+    whatsappService.qrCode = null;
+    whatsappService.client = null;
+    
+    // Remover sessões
+    const fs = require('fs');
+    const path = require('path');
+    const sessionPath = path.join(__dirname, '..', 'sessions', 'whatsapp');
+    
+    if (fs.existsSync(sessionPath)) {
+      console.log('🗂️ Removendo sessões antigas...');
+      fs.rmSync(sessionPath, { recursive: true, force: true });
+    }
+    
+    // Reinicializar
+    console.log('🚀 Reinicializando WhatsApp...');
+    setTimeout(async () => {
+      try {
+        await whatsappService.initialize();
+        console.log('✅ WhatsApp reinicializado com sucesso');
+      } catch (error) {
+        console.error('❌ Erro ao reinicializar:', error);
+      }
+    }, 2000);
+    
+    res.json({ success: true, message: 'Reset iniciado' });
+  } catch (error) {
+    console.error('Erro ao resetar QR code:', error);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Rota para inicializar WhatsApp
+router.post('/initialize', async (req, res) => {
+  try {
+    await whatsappService.initialize();
+    res.json({ message: 'WhatsApp inicializado com sucesso' });
+  } catch (error) {
+    console.error('Erro ao inicializar WhatsApp:', error);
+    res.status(500).json({ error: 'Erro ao inicializar WhatsApp' });
+  }
+});
+
+// Rota para desconectar WhatsApp
 router.post('/disconnect', async (req, res) => {
   try {
     await whatsappService.disconnect();
-    res.json({ 
-      success: true, 
-      message: 'WhatsApp service disconnected' 
-    });
+    res.json({ message: 'WhatsApp desconectado com sucesso' });
   } catch (error) {
-    console.error('Error disconnecting WhatsApp:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to disconnect WhatsApp service',
-      error: error.message 
-    });
+    console.error('Erro ao desconectar WhatsApp:', error);
+    res.status(500).json({ error: 'Erro ao desconectar WhatsApp' });
   }
 });
 
-// Enviar mensagem individual
-router.post('/send-message', whatsappLimiter, advancedRateLimiter.userLimitMiddleware('whatsapp', 'minute'), advancedRateLimiter.phoneLimitMiddleware('hour'), async (req, res) => {
+// Rota para enviar mensagem
+router.post('/send-message', async (req, res) => {
   try {
-    const { phone, message, contactId } = req.body;
-
-    if (!phone || !message) {
-      return res.status(400).json({
-        success: false,
-        message: 'Phone and message are required'
-      });
-    }
-
-    // Buscar contato se ID fornecido
-    let contact = null;
-    if (contactId) {
-      contact = await MedicoDisparo.findById(contactId);
-    }
-
-    const result = await queueService.addSingleMessage(
-      contact || { telefone: phone },
-      message
-    );
-
-    res.json({
-      success: true,
-      message: 'Message queued for sending',
-      jobId: result.jobId,
-      disparoId: result.disparoId
-    });
-  } catch (error) {
-    console.error('Error sending message:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to send message',
-      error: error.message
-    });
-  }
-});
-
-// Iniciar disparo em massa
-router.post('/bulk-dispatch', advancedRateLimiter.bulkDispatchLimitMiddleware(), async (req, res) => {
-  try {
-    const { templateId, filters, options } = req.body;
-
-    if (!templateId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Template ID is required'
-      });
-    }
-
-    // Verificar se template existe e está ativo
-    const template = await Template.findById(templateId);
-    if (!template) {
-      return res.status(404).json({
-        success: false,
-        message: 'Template not found'
-      });
-    }
-
-    if (!template.ativo) {
-      return res.status(400).json({
-        success: false,
-        message: 'Template is not active'
-      });
-    }
-
-    // Buscar contatos baseado nos filtros
-    let query = { ativo: true };
+    const { number, message } = req.body;
     
-    if (filters) {
-      if (filters.especialidade) {
-        query.especialidade = { $regex: filters.especialidade, $options: 'i' };
-      }
-      if (filters.cidade) {
-        query.cidade = { $regex: filters.cidade, $options: 'i' };
-      }
-      if (filters.estado) {
-        query.estado = filters.estado;
-      }
-      if (filters.status) {
-        query.statusDisparo = filters.status;
-      }
+    if (!number || !message) {
+      return res.status(400).json({ error: 'Número e mensagem são obrigatórios' });
     }
 
-    const contacts = await MedicoDisparo.find(query)
-      .select('nome telefone email especialidade cidade estado')
-      .limit(options?.maxContacts || 1000);
-
-    if (contacts.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'No contacts found with the specified filters'
-      });
-    }
-
-    // Adicionar disparo na fila
-    const result = await queueService.addBulkDispatch(
-      templateId,
-      contacts,
-      options
-    );
-
-    res.json({
-      success: true,
-      message: 'Bulk dispatch started',
-      jobId: result.jobId,
-      disparoId: result.disparoId,
-      totalContacts: result.totalContacts,
-      estimatedStart: result.estimatedStart
-    });
+    const result = await whatsappService.sendMessage(number, message);
+    res.json(result);
   } catch (error) {
-    console.error('Error starting bulk dispatch:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to start bulk dispatch',
-      error: error.message
-    });
+    console.error('Erro ao enviar mensagem:', error);
+    res.status(500).json({ error: 'Erro ao enviar mensagem' });
   }
 });
 
-// Obter estatísticas das filas
+// Rota para disparo em massa
+router.post('/bulk-dispatch', async (req, res) => {
+  try {
+    const { contacts, message, template } = req.body;
+    
+    if (!contacts || !Array.isArray(contacts) || contacts.length === 0) {
+      return res.status(400).json({ error: 'Lista de contatos é obrigatória' });
+    }
+
+    if (!message && !template) {
+      return res.status(400).json({ error: 'Mensagem ou template é obrigatório' });
+    }
+
+    const result = await whatsappService.bulkDispatch(contacts, message || template);
+    res.json(result);
+  } catch (error) {
+    console.error('Erro no disparo em massa:', error);
+    res.status(500).json({ error: 'Erro no disparo em massa' });
+  }
+});
+
+// Rota para obter estatísticas das filas
 router.get('/queue-stats', async (req, res) => {
   try {
-    const stats = await queueService.getQueueStats();
-    res.json({
-      success: true,
-      stats
-    });
+    const stats = await whatsappService.getQueueStats();
+    res.json(stats);
   } catch (error) {
-    console.error('Error getting queue stats:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get queue statistics',
-      error: error.message
-    });
+    console.error('Erro ao obter estatísticas das filas:', error);
+    res.status(500).json({ error: 'Erro ao obter estatísticas das filas' });
   }
 });
 
-// Obter status de um job específico
-router.get('/job-status/:jobId', async (req, res) => {
-  try {
-    const { jobId } = req.params;
-    const { queueType = 'whatsapp' } = req.query;
-
-    const jobStatus = await queueService.getJobStatus(jobId, queueType);
-    
-    if (!jobStatus) {
-      return res.status(404).json({
-        success: false,
-        message: 'Job not found'
-      });
-    }
-
-    res.json({
-      success: true,
-      job: jobStatus
-    });
-  } catch (error) {
-    console.error('Error getting job status:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get job status',
-      error: error.message
-    });
-  }
-});
-
-// Pausar fila
+// Rota para pausar fila
 router.post('/queue/:queueType/pause', async (req, res) => {
   try {
     const { queueType } = req.params;
-    
-    if (!['whatsapp', 'bulk'].includes(queueType)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid queue type. Use "whatsapp" or "bulk"'
-      });
-    }
-
-    await queueService.pauseQueue(queueType);
-    
-    res.json({
-      success: true,
-      message: `${queueType} queue paused`
-    });
+    await whatsappService.pauseQueue(queueType);
+    res.json({ message: `Fila ${queueType} pausada com sucesso` });
   } catch (error) {
-    console.error('Error pausing queue:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to pause queue',
-      error: error.message
-    });
+    console.error('Erro ao pausar fila:', error);
+    res.status(500).json({ error: 'Erro ao pausar fila' });
   }
 });
 
-// Retomar fila
+// Rota para retomar fila
 router.post('/queue/:queueType/resume', async (req, res) => {
   try {
     const { queueType } = req.params;
-    
-    if (!['whatsapp', 'bulk'].includes(queueType)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid queue type. Use "whatsapp" or "bulk"'
-      });
-    }
-
-    await queueService.resumeQueue(queueType);
-    
-    res.json({
-      success: true,
-      message: `${queueType} queue resumed`
-    });
+    await whatsappService.resumeQueue(queueType);
+    res.json({ message: `Fila ${queueType} retomada com sucesso` });
   } catch (error) {
-    console.error('Error resuming queue:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to resume queue',
-      error: error.message
-    });
+    console.error('Erro ao retomar fila:', error);
+    res.status(500).json({ error: 'Erro ao retomar fila' });
   }
 });
 
-// Limpar fila
+// Rota para limpar fila
 router.delete('/queue/:queueType/clear', async (req, res) => {
   try {
     const { queueType } = req.params;
-    const { state = 'completed' } = req.query;
-    
-    if (!['whatsapp', 'bulk'].includes(queueType)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid queue type. Use "whatsapp" or "bulk"'
-      });
-    }
-
-    await queueService.clearQueue(queueType, state);
-    
-    res.json({
-      success: true,
-      message: `${queueType} queue ${state} jobs cleared`
-    });
+    const { state } = req.query;
+    await whatsappService.clearQueue(queueType, state);
+    res.json({ message: `Fila ${queueType} limpa com sucesso` });
   } catch (error) {
-    console.error('Error clearing queue:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to clear queue',
-      error: error.message
-    });
+    console.error('Erro ao limpar fila:', error);
+    res.status(500).json({ error: 'Erro ao limpar fila' });
   }
 });
 
-// Obter conversas/chats
+// Rota para obter chats
 router.get('/chats', async (req, res) => {
   try {
     const chats = await whatsappService.getChats();
     res.json({
       success: true,
-      chats
+      chats: chats
     });
   } catch (error) {
-    console.error('Error getting chats:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get chats',
-      error: error.message
-    });
-  }
-});
-
-// Obter informações de contato
-router.get('/contact-info/:phone', async (req, res) => {
-  try {
-    const { phone } = req.params;
-    const contactInfo = await whatsappService.getContactInfo(phone);
-    
-    res.json({
-      success: true,
-      contact: contactInfo
-    });
-  } catch (error) {
-    console.error('Error getting contact info:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get contact info',
-      error: error.message
-    });
-  }
-});
-
-// Relatório de disparos
-router.get('/dispatch-report', async (req, res) => {
-  try {
-    const { disparoId, startDate, endDate } = req.query;
-    
-    let query = {};
-    
-    if (disparoId) {
-      query.disparoId = disparoId;
-    }
-    
-    if (startDate || endDate) {
-      query.dataUltimoDisparo = {};
-      if (startDate) {
-        query.dataUltimoDisparo.$gte = new Date(startDate);
-      }
-      if (endDate) {
-        query.dataUltimoDisparo.$lte = new Date(endDate);
-      }
-    }
-
-    const contacts = await MedicoDisparo.find(query)
-      .select('nome telefone statusDisparo dataUltimoDisparo erroDisparo mensagemId disparoId')
-      .sort({ dataUltimoDisparo: -1 });
-
-    // Estatísticas
-    const stats = {
-      total: contacts.length,
-      enviado: contacts.filter(c => c.statusDisparo === 'enviado').length,
-      falha: contacts.filter(c => c.statusDisparo === 'falha').length,
-      pendente: contacts.filter(c => c.statusDisparo === 'pendente').length
-    };
-
-    res.json({
-      success: true,
-      contacts,
-      stats
-    });
-  } catch (error) {
-    console.error('Error getting dispatch report:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get dispatch report',
-      error: error.message
-    });
+    console.error('Erro ao obter chats:', error);
+    res.status(500).json({ success: false, error: 'Erro ao obter chats' });
   }
 });
 

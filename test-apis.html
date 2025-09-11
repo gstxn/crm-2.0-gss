@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste APIs - Disparos em Massa</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .result { margin: 10px 0; padding: 10px; border: 1px solid #ccc; }
+        .success { background-color: #d4edda; }
+        .error { background-color: #f8d7da; }
+        button { margin: 5px; padding: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Teste das APIs - Disparos em Massa</h1>
+    
+    <div>
+        <button onclick="fazerLogin()">1. Fazer Login</button>
+        <button onclick="testarEspecialidades()">2. Testar Especialidades</button>
+        <button onclick="testarEstados()">3. Testar Estados</button>
+        <button onclick="testarCidades()">4. Testar Cidades (SP)</button>
+        <button onclick="testarTemplates()">5. Testar Templates</button>
+        <button onclick="testarTodos()">6. Testar Todos</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <script>
+        let token = localStorage.getItem('token');
+        
+        function addResult(title, success, data) {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `result ${success ? 'success' : 'error'}`;
+            div.innerHTML = `<h3>${title}</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            results.appendChild(div);
+        }
+        
+        async function fazerLogin() {
+            try {
+                const response = await fetch('http://localhost:5000/api/users/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: 'admin@crm.com',
+                        password: 'admin123'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    token = data.token;
+                    localStorage.setItem('token', token);
+                    addResult('Login', true, { message: 'Login realizado com sucesso!', token: token.substring(0, 50) + '...' });
+                } else {
+                    addResult('Login', false, data);
+                }
+            } catch (error) {
+                addResult('Login', false, { error: error.message });
+            }
+        }
+        
+        async function testarEspecialidades() {
+            try {
+                const response = await fetch('http://localhost:5000/api/especialidades', {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                const data = await response.json();
+                addResult('Especialidades', response.ok, data);
+            } catch (error) {
+                addResult('Especialidades', false, { error: error.message });
+            }
+        }
+        
+        async function testarEstados() {
+            try {
+                const response = await fetch('http://localhost:5000/api/estados', {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                const data = await response.json();
+                addResult('Estados', response.ok, data);
+            } catch (error) {
+                addResult('Estados', false, { error: error.message });
+            }
+        }
+        
+        async function testarCidades() {
+            try {
+                const response = await fetch('http://localhost:5000/api/cidades/SP', {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                const data = await response.json();
+                addResult('Cidades (SP)', response.ok, data);
+            } catch (error) {
+                addResult('Cidades (SP)', false, { error: error.message });
+            }
+        }
+        
+        async function testarTemplates() {
+            try {
+                const response = await fetch('http://localhost:5000/api/templates/disparo', {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                const data = await response.json();
+                addResult('Templates', response.ok, data);
+            } catch (error) {
+                addResult('Templates', false, { error: error.message });
+            }
+        }
+        
+        async function testarTodos() {
+            document.getElementById('results').innerHTML = '';
+            await fazerLogin();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await testarEspecialidades();
+            await testarEstados();
+            await testarCidades();
+            await testarTemplates();
+        }
+        
+        // Verificar se já tem token ao carregar a página
+        if (token) {
+            addResult('Token Existente', true, { message: 'Token encontrado no localStorage', token: token.substring(0, 50) + '...' });
+        } else {
+            addResult('Token', false, { message: 'Nenhum token encontrado no localStorage' });
+        }
+    </script>
+</body>
+</html>

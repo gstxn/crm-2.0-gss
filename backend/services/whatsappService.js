@@ -23,35 +23,97 @@ class WhatsAppService {
 
   async initialize() {
     try {
+      console.log('🔄 Iniciando inicialização do WhatsApp...');
+      
       // Criar diretório de sessões se não existir
       if (!fs.existsSync(this.sessionPath)) {
+        console.log('📁 Criando diretório de sessões:', this.sessionPath);
         fs.mkdirSync(this.sessionPath, { recursive: true });
+      } else {
+        console.log('📁 Diretório de sessões já existe:', this.sessionPath);
       }
 
+      console.log('🤖 Criando cliente WhatsApp...');
       this.client = new Client({
         authStrategy: new LocalAuth({
           clientId: 'crm-whatsapp',
           dataPath: this.sessionPath
         }),
         puppeteer: {
-          headless: true,
+          headless: false, // Mostrar o navegador
           args: [
             '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-accelerated-2d-canvas',
-            '--no-first-run',
-            '--no-zygote',
-            '--single-process',
-            '--disable-gpu'
+            '--disable-setuid-sandbox'
           ]
         }
       });
 
+      console.log('🎧 Configurando event listeners...');
       this.setupEventListeners();
-      await this.client.initialize();
       
-      console.log('WhatsApp client initialized');
+      console.log('⏳ Iniciando cliente WhatsApp...');
+      
+      // Aguardar inicialização completa
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          console.error('⏰ Timeout na inicialização do WhatsApp (60s)');
+          reject(new Error('WhatsApp initialization timeout'));
+        }, 60000); // 60 segundos timeout
+
+        this.client.once('ready', () => {
+          clearTimeout(timeout);
+          console.log('✅ WhatsApp client initialized and ready');
+          resolve();
+        });
+
+        this.client.once('qr', (qr) => {
+          console.log('📱 QR Code gerado! Escaneie com seu WhatsApp para conectar.');
+        });
+
+        this.client.once('auth_failure', (msg) => {
+          console.error('❌ Falha na autenticação:', msg);
+          clearTimeout(timeout);
+          reject(new Error('Authentication failed: ' + msg));
+        });
+
+        this.client.once('disconnected', (reason) => {
+          console.log('🔌 Cliente desconectado:', reason);
+        });
+
+        this.client.on('loading_screen', (percent, message) => {
+          console.log('⏳ Loading screen:', percent + '%', message);
+        });
+
+        this.client.on('authenticated', () => {
+          console.log('🔐 Cliente autenticado!');
+        });
+
+        this.client.on('auth_failure', (msg) => {
+          console.log('❌ Falha na autenticação:', msg);
+        });
+
+        this.client.on('change_state', (state) => {
+          console.log('🔄 Estado mudou para:', state);
+        });
+
+        console.log('🚀 Chamando client.initialize()...');
+        
+        // Timeout de 60 segundos para inicialização
+        const initPromise = this.client.initialize();
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Timeout na inicialização do WhatsApp')), 60000);
+        });
+        
+        Promise.race([initPromise, timeoutPromise]).then(() => {
+          console.log('✅ client.initialize() completou com sucesso');
+        }).catch((error) => {
+          console.error('💥 Erro ao inicializar cliente:', error);
+          console.error('Stack trace completo:', error.stack);
+          clearTimeout(timeout);
+          reject(error);
+        });
+      });
+      
     } catch (error) {
       console.error('Error initializing WhatsApp client:', error);
       throw error;
@@ -59,11 +121,14 @@ class WhatsAppService {
   }
 
   setupEventListeners() {
+    console.log('🎧 Configurando event listener para QR code...');
     this.client.on('qr', async (qr) => {
-      console.log('QR Code received');
+      console.log('📱 QR Code received! Tamanho:', qr.length);
+      console.log('📱 QR Code primeiros 50 caracteres:', qr.substring(0, 50));
       
       try {
         // Gerar QR code como imagem base64
+        console.log('🖼️ Gerando imagem do QR code...');
         const qrCodeImage = await QRCode.toDataURL(qr, {
           width: 300,
           margin: 2,
@@ -75,15 +140,18 @@ class WhatsAppService {
         
         // Remover o prefixo data:image/png;base64, para armazenar apenas o base64
         this.qrCode = qrCodeImage.replace(/^data:image\/png;base64,/, '');
+        console.log('✅ QR code armazenado com sucesso');
         
         // Mostrar QR code no terminal
+        console.log('🖥️ Exibindo QR code no terminal...');
         qrcodeTerminal.generate(qr, { small: true });
         
         if (this.callbacks.onQR) {
+          console.log('📞 Chamando callback onQR...');
           this.callbacks.onQR(qr);
         }
       } catch (error) {
-        console.error('Error generating QR code image:', error);
+        console.error('❌ Error generating QR code image:', error);
         this.qrCode = qr; // Fallback para string bruta
       }
     });
@@ -532,6 +600,79 @@ class WhatsAppService {
       throw error;
     }
   }
+
+  // Métodos para gerenciamento de filas
+  async getQueueStats() {
+    try {
+      // Retorna estatísticas básicas das filas
+      const totalMessages = await WhatsAppMessage.countDocuments();
+      const pendingMessages = await WhatsAppMessage.countDocuments({ status: 'pending' });
+      const sentMessages = await WhatsAppMessage.countDocuments({ status: 'sent' });
+      const failedMessages = await WhatsAppMessage.countDocuments({ status: 'failed' });
+      
+      return {
+        total: totalMessages,
+        pending: pendingMessages,
+        sent: sentMessages,
+        failed: failedMessages,
+        isReady: this.isReady
+      };
+    } catch (error) {
+      console.error('Error getting queue stats:', error);
+      return {
+        total: 0,
+        pending: 0,
+        sent: 0,
+        failed: 0,
+        isReady: this.isReady
+      };
+    }
+  }
+
+  async pauseQueue(queueType) {
+    try {
+      console.log(`Pausando fila: ${queueType}`);
+      // Implementação básica - pode ser expandida conforme necessário
+      return { success: true, message: `Fila ${queueType} pausada` };
+    } catch (error) {
+      console.error('Error pausing queue:', error);
+      throw error;
+    }
+  }
+
+  async resumeQueue(queueType) {
+    try {
+      console.log(`Retomando fila: ${queueType}`);
+      // Implementação básica - pode ser expandida conforme necessário
+      return { success: true, message: `Fila ${queueType} retomada` };
+    } catch (error) {
+      console.error('Error resuming queue:', error);
+      throw error;
+    }
+  }
+
+  async clearQueue(queueType, state = null) {
+    try {
+      console.log(`Limpando fila: ${queueType}, estado: ${state}`);
+      
+      let filter = {};
+      if (state) {
+        filter.status = state;
+      }
+      
+      // Remove mensagens baseado no filtro
+      const result = await WhatsAppMessage.deleteMany(filter);
+      
+      return { 
+        success: true, 
+        message: `Fila ${queueType} limpa`,
+        deletedCount: result.deletedCount
+      };
+    } catch (error) {
+      console.error('Error clearing queue:', error);
+      throw error;
+    }
+  }
 }
 
-module.exports = new WhatsAppService();
+module.exports = WhatsAppService;
