@@ -22,6 +22,10 @@ node_modules/
 **/*.pfx
 **/client_secret*.json
 
+# WhatsApp sessions e cache
+backend/sessions/
+backend/.wwebjs_cache/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

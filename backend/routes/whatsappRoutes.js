@@ -11,8 +11,10 @@ const whatsappLimiter = rateLimit({
   message: 'Muitas tentativas de uso do WhatsApp. Tente novamente em 15 minutos.'
 });
 
-// Instância do serviço WhatsApp
-const whatsappService = new WhatsAppService();
+// Função para obter a instância do serviço WhatsApp
+const getWhatsAppService = (req) => {
+  return req.app.locals.whatsappService || new WhatsAppService();
+};
 
 // Aplicar rate limiting (middleware de autenticação removido para rotas básicas)
 // router.use(authMiddleware);
@@ -21,6 +23,7 @@ const whatsappService = new WhatsAppService();
 // Rota para obter status do WhatsApp
 router.get('/status', async (req, res) => {
   try {
+    const whatsappService = getWhatsAppService(req);
     const status = whatsappService.getStatus();
     res.json({
       success: true,
@@ -107,6 +110,7 @@ router.post('/send-message', async (req, res) => {
       return res.status(400).json({ error: 'Número e mensagem são obrigatórios' });
     }
 
+    const whatsappService = getWhatsAppService(req);
     const result = await whatsappService.sendMessage(number, message);
     res.json(result);
   } catch (error) {
@@ -187,6 +191,15 @@ router.delete('/queue/:queueType/clear', async (req, res) => {
 // Rota para obter chats
 router.get('/chats', async (req, res) => {
   try {
+    // Verificar se o WhatsApp está pronto antes de tentar obter chats
+    if (!whatsappService.isReady) {
+      return res.json({
+        success: true,
+        chats: [],
+        message: 'WhatsApp não está conectado ainda'
+      });
+    }
+    
     const chats = await whatsappService.getChats();
     res.json({
       success: true,

@@ -30,7 +30,7 @@ const whatsappMessageSchema = new mongoose.Schema({
   // Tipo de mensagem
   type: {
     type: String,
-    enum: ['chat', 'image', 'video', 'audio', 'document', 'sticker', 'location', 'contact'],
+    enum: ['chat', 'image', 'video', 'audio', 'document', 'sticker', 'location', 'contact', 'ptt', 'e2e_notification'],
     default: 'chat'
   },
   

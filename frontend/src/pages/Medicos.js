@@ -14,7 +14,6 @@ import {
   Chip,
   Avatar,
   IconButton,
-  Menu,
   MenuItem,
   Pagination,
   Paper,
@@ -26,7 +25,7 @@ import {
 import {
   PersonAdd as PersonAddIcon,
   Search as SearchIcon,
-  FilterList as FilterIcon,
+
   Visibility as VisibilityIcon,
   MoreVert as MoreVertIcon,
   Person as PersonIcon,
@@ -137,7 +136,7 @@ const Medicos = () => {
   // Buscar médicos quando os filtros ou paginação mudarem
   useEffect(() => {
     fetchMedicos();
-  }, [paginacao.paginaAtual, filtros]);
+  }, [paginacao.paginaAtual, filtros]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lidar com a pesquisa
   const handleSearch = (e) => {
@@ -435,7 +434,7 @@ const Medicos = () => {
                     
                     <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
                       <Chip 
-                        label={medico.especialidade}
+                        label={medico.especialidade?.nome || medico.especialidade || 'Não informada'}
                         size="small"
                         sx={{
                           background: 'linear-gradient(45deg, #4CAF50 30%, #45a049 90%)',

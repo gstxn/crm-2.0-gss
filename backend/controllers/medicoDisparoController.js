@@ -45,7 +45,8 @@ exports.listar = async (req, res) => {
       especialidades, 
       status_contato, 
       tem_email,
-      search 
+      search,
+      estado 
     } = req.query;
 
     const filtros = {};
@@ -70,6 +71,11 @@ exports.listar = async (req, res) => {
         { email: null },
         { email: '' }
       ];
+    }
+
+    // Filtro por estado
+    if (estado) {
+      filtros.estado = estado;
     }
 
     // Busca por nome ou telefone

@@ -5,9 +5,10 @@ import { toast } from 'react-toastify';
 import { 
   FaArrowLeft, FaEdit, FaTrash, FaUserMd, FaBuilding, 
   FaCalendarAlt, FaMapMarkerAlt, FaMoneyBillAlt, FaClock,
-  FaPlus, FaCommentAlt, FaHistory, FaCheck, FaTimes
+  FaPlus, FaCommentAlt, FaCheck, FaTimes
 } from 'react-icons/fa';
 import './OportunidadeDetalhes.css';
+
 
 const OportunidadeDetalhes = () => {
   const { id } = useParams();
@@ -65,13 +66,13 @@ const OportunidadeDetalhes = () => {
 
   useEffect(() => {
     buscarOportunidade();
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (activeTab === 'medicos' && oportunidade) {
       buscarMedicos();
     }
-  }, [activeTab, oportunidade]);
+  }, [activeTab, oportunidade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Adicionar comentário
   const adicionarComentario = async (e) => {
@@ -284,7 +285,7 @@ const OportunidadeDetalhes = () => {
                   <FaUserMd className="icon" />
                   <div>
                     <span className="label">Especialidade</span>
-                    <span className="valor">{oportunidade.especialidade}</span>
+                    <span className="valor">{oportunidade.especialidade?.nome || oportunidade.especialidade || 'Não informada'}</span>
                   </div>
                 </div>
                 <div className="detalhes-item">
@@ -404,7 +405,7 @@ const OportunidadeDetalhes = () => {
                     ) : (
                       medicos.map(medico => (
                         <option key={medico._id} value={medico._id}>
-                          {medico.nome} - {medico.especialidade} (CRM: {medico.crm})
+                          {medico.nome} - {medico.especialidade?.nome || medico.especialidade || 'Não informada'} (CRM: {medico.crm})
                         </option>
                       ))
                     )}
@@ -452,7 +453,7 @@ const OportunidadeDetalhes = () => {
                     </div>
                     <div className="medico-info">
                       <p><strong>CRM:</strong> {item.medico.crm}</p>
-                      <p><strong>Especialidade:</strong> {item.medico.especialidade}</p>
+                      <p><strong>Especialidade:</strong> {item.medico.especialidade?.nome || item.medico.especialidade || 'Não informada'}</p>
                       <p><strong>Contato:</strong> {item.medico.telefone} | {item.medico.email}</p>
                       <p><strong>Data de Indicação:</strong> {formatarData(item.dataIndicacao)}</p>
                       {item.observacao && (

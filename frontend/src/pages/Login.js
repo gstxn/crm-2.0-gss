@@ -23,7 +23,7 @@ const Login = ({ setIsAuthenticated }) => {
   // Função para lidar com o login
   const handleLogin = async (values, { setSubmitting }) => {
     try {
-      const response = await axios.post('http://localhost:5000/api/users/login', {
+      const response = await axios.post('/api/users/login', {
         username: values.username,
         password: values.password,
       });

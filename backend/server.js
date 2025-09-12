@@ -104,17 +104,19 @@ app.use((err, req, res, next) => {
 // Definir porta e iniciar o servidor
 const PORT = process.env.PORT || 5000;
 
-// Inicializar WhatsApp Service automaticamente (temporariamente desabilitado)
-// const WhatsAppService = require('./services/whatsappService');
-// const whatsappService = new WhatsAppService();
+// Inicializar WhatsApp Service automaticamente
+const WhatsAppService = require('./services/whatsappService');
+const whatsappService = new WhatsAppService();
+
+// Exportar instância do WhatsApp para uso em outras partes da aplicação
+app.locals.whatsappService = whatsappService;
 
 // Inicia servidor apenas quando este arquivo é executado diretamente (evita conflito em testes)
 if (require.main === module && process.env.NODE_ENV !== 'production') {
   app.listen(PORT, async () => {
     console.log(`Servidor rodando em modo ${process.env.NODE_ENV} na porta ${PORT}`);
     
-    // Inicializar WhatsApp automaticamente (temporariamente desabilitado para evitar travamento)
-    /*
+    // Inicializar WhatsApp automaticamente
     try {
       console.log('Inicializando WhatsApp...');
       await whatsappService.initialize();
@@ -122,7 +124,6 @@ if (require.main === module && process.env.NODE_ENV !== 'production') {
     } catch (error) {
       console.error('Erro ao inicializar WhatsApp:', error.message);
     }
-    */
   });
 }
 

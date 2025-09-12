@@ -84,7 +84,8 @@ const MedicosDisparo = () => {
     search: '',
     especialidades: [],
     status_contato: '',
-    tem_email: ''
+    tem_email: '',
+    estado: ''
   });
   const [especialidadesDisponiveis, setEspecialidadesDisponiveis] = useState([]);
   const [dialogAberto, setDialogAberto] = useState(false);
@@ -124,7 +125,10 @@ const MedicosDisparo = () => {
   const [loadingGoogleSheets, setLoadingGoogleSheets] = useState(false);
 
   // Memoizar filtros para evitar loops infinitos
-  const filtrosMemoizados = useMemo(() => filtros, [filtros]);
+  const filtrosMemoizados = useMemo(() => ({
+    ...filtros,
+    estado: estadoSelecionado
+  }), [filtros, estadoSelecionado]);
 
   const mostrarSnackbar = (message, severity = 'info') => {
     setSnackbar({ open: true, message, severity });
@@ -741,7 +745,8 @@ const MedicosDisparo = () => {
                     search: '',
                     especialidades: [],
                     status_contato: '',
-                    tem_email: ''
+                    tem_email: '',
+                    estado: ''
                   });
                   setEstadoSelecionado('');
                   setTemplateSelecionado('');
@@ -823,11 +828,11 @@ const MedicosDisparo = () => {
                   }}
                 >
                   {especialidadesDisponiveis.map((esp) => (
-                    <MenuItem key={esp} value={esp}>
+                    <MenuItem key={esp.id || esp.nome} value={esp.nome}>
                       <Box display="flex" alignItems="center">
                         <Stack direction="row" alignItems="center" spacing={1}>
                           <HospitalIcon fontSize="small" color="primary" />
-                          <span>{typeof esp === 'string' ? esp : esp.nome || esp}</span>
+                          <span>{esp.nome}</span>
                         </Stack>
                       </Box>
                     </MenuItem>
@@ -1594,10 +1599,10 @@ const MedicosDisparo = () => {
                     }}
                   >
                     {especialidadesDisponiveis.map((esp) => (
-                      <MenuItem key={esp} value={esp}>
+                      <MenuItem key={esp.id || esp.nome} value={esp.nome}>
                         <Box display="flex" alignItems="center">
                           <HospitalIcon sx={{ mr: 1, color: 'success.600' }} fontSize="small" />
-                          <span>{typeof esp === 'string' ? esp : esp.nome || esp}</span>
+                          <span>{esp.nome}</span>
                         </Box>
                       </MenuItem>
                     ))}
