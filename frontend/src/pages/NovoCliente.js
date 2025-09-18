@@ -9,7 +9,6 @@ const NovoCliente = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [estados, setEstados] = useState([]);
-  const [cidades, setCidades] = useState([]);
   
   // Estado para armazenar os dados do formulário
   const [formData, setFormData] = useState({

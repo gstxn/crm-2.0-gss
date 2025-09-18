@@ -7,7 +7,7 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import axios from 'axios';
 
-// Interceptor para adicionar o token JWT a todas as requisições
+// Configurar interceptor do axios para adicionar token JWT
 axios.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');

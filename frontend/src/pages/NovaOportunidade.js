@@ -96,7 +96,7 @@ const NovaOportunidade = () => {
   const [error, setError] = useState(null);
   const [clientes, setClientes] = useState([]);
   const [especialidades, setEspecialidades] = useState(LOCAL_ESPECIALIDADES);
-  const [estados, setEstados] = useState(LOCAL_ESTADOS);
+  const [estados] = useState(LOCAL_ESTADOS);
   const [cidades, setCidades] = useState([]);
   const [loadingCidades, setLoadingCidades] = useState(false);
 

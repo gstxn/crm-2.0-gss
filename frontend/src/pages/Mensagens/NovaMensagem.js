@@ -21,7 +21,6 @@ const NovaMensagem = () => {
   const [loading, setLoading] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
-  const [mensagemOriginal, setMensagemOriginal] = useState(null);
   const [entidadesRelacionadas, setEntidadesRelacionadas] = useState({
     oportunidades: [],
     medicos: [],
@@ -66,8 +65,6 @@ const NovaMensagem = () => {
           const mensagemRes = await axios.get(`/api/mensagens/${mensagemResponderId}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
-          
-          setMensagemOriginal(mensagemRes.data);
           
           // Preencher o formulário com dados da resposta
           setFormData({

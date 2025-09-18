@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 interface CardModalProps {
   isOpen: boolean;
   card?: any;
-  onSave: (card: any) => void;
+  onSave: (_card: any) => void;
   onClose: () => void;
   onDelete?: () => void;
   users?: any[];

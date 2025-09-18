@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { FaUpload, FaSync, FaTimes, FaCheck, FaExclamationTriangle, FaDownload } from 'react-icons/fa';
+import { FaUpload, FaSync, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
 import './ImportacaoModal.css';
 import MapeamentoColunas from './MapeamentoColunas';
 import ImportacaoStatus from './ImportacaoStatus';
@@ -10,9 +10,7 @@ const ImportacaoModal = ({ isOpen, onClose, tipo }) => {
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState('');
   const [headers, setHeaders] = useState([]);
-  const [previewLinhas, setPreviewLinhas] = useState([]);
   const [mapeamento, setMapeamento] = useState({});
-  const [sugestoesMapeamento, setSugestoesMapeamento] = useState({});
   const [presets, setPresets] = useState([]);
   const [presetSelecionado, setPresetSelecionado] = useState('');
   const [salvarPreset, setSalvarPreset] = useState(false);
@@ -23,21 +21,6 @@ const ImportacaoModal = ({ isOpen, onClose, tipo }) => {
   const [error, setError] = useState(null);
   const [progresso, setProgresso] = useState(0);
   
-  // Campos do modelo Cliente
-  const camposCliente = [
-    { id: 'nome', label: 'Nome', obrigatorio: true },
-    { id: 'email', label: 'Email', obrigatorio: false },
-    { id: 'telefone', label: 'Telefone', obrigatorio: false },
-    { id: 'documento', label: 'Documento (CPF/CNPJ)', obrigatorio: false },
-    { id: 'empresa', label: 'Empresa', obrigatorio: false },
-    { id: 'cargo', label: 'Cargo', obrigatorio: false },
-    { id: 'cidade', label: 'Cidade', obrigatorio: false },
-    { id: 'uf', label: 'UF', obrigatorio: false },
-    { id: 'tags', label: 'Tags', obrigatorio: false },
-    { id: 'tipo', label: 'Tipo', obrigatorio: false },
-    { id: 'observacoes', label: 'Observações', obrigatorio: false }
-  ];
-  
   // Resetar o estado quando o modal é aberto
   useEffect(() => {
     if (isOpen) {
@@ -45,9 +28,7 @@ const ImportacaoModal = ({ isOpen, onClose, tipo }) => {
       setFile(null);
       setFileName('');
       setHeaders([]);
-      setPreviewLinhas([]);
       setMapeamento({});
-      setSugestoesMapeamento({});
       setPresetSelecionado('');
       setSalvarPreset(false);
       setNomePreset('');
@@ -121,14 +102,12 @@ const ImportacaoModal = ({ isOpen, onClose, tipo }) => {
       });
       
       setHeaders(response.data.headers);
-      setPreviewLinhas(response.data.previewLinhas);
-      setSugestoesMapeamento(response.data.sugestoesMapeamento);
       setPresets(response.data.presets);
       
       // Inicializar mapeamento com sugestões
       const mapeamentoInicial = {};
       for (const header of response.data.headers) {
-        mapeamentoInicial[header] = response.data.sugestoesMapeamento[header] || '';
+        mapeamentoInicial[header] = response.data.sugestoesMapeamento?.[header] || '';
       }
       setMapeamento(mapeamentoInicial);
       

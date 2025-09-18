@@ -7,8 +7,8 @@ interface ColumnProps {
   id: string;
   title: string;
   cards: any[];
-  onAddCard: (listId: string) => void;
-  onCardClick: (card: any) => void;
+  onAddCard: (_listId: string) => void;
+  onCardClick: (_card: any) => void;
 }
 
 const Column: React.FC<ColumnProps> = ({ id, title, cards, onAddCard, onCardClick }) => {

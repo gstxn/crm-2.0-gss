@@ -14,7 +14,7 @@ export interface Filtros {
 }
 
 interface FiltersProps {
-  onApply: (filtros: Filtros) => void;
+  onApply: (_filtros: Filtros) => void;
   onReset: () => void;
 }
 

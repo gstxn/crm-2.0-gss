@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Container,
   Typography,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -24,25 +23,17 @@ import {
   DialogContent,
   DialogActions,
   Checkbox,
-  FormControlLabel,
   Alert,
   CircularProgress,
   Fab,
-  Menu,
-  ListItemIcon,
-  ListItemText,
-  Divider,
   Card,
   CardContent,
   Snackbar,
   Avatar,
   IconButton,
   Tooltip,
-  Badge,
   Stack,
-  LinearProgress,
   CardHeader,
-  Collapse,
   InputAdornment
 } from '@mui/material';
 import {
@@ -100,7 +91,6 @@ const MedicosDisparo = () => {
     estado: '',
     observacoes: ''
   });
-  const [arquivo, setArquivo] = useState(null);
   const [arquivoImportacao, setArquivoImportacao] = useState(null);
   // const [menuAnchor, setMenuAnchor] = useState(null); // Removido - não utilizado
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'info' });
@@ -123,6 +113,7 @@ const MedicosDisparo = () => {
     range: 'Sheet1!A:Z'
   });
   const [loadingGoogleSheets, setLoadingGoogleSheets] = useState(false);
+  const [carregando, setCarregando] = useState(false);
 
   // Memoizar filtros para evitar loops infinitos
   const filtrosMemoizados = useMemo(() => ({
@@ -419,11 +410,53 @@ const MedicosDisparo = () => {
     });
   };
 
-  const handleDisparoSubmit = () => {
-    // Aqui você pode implementar a lógica de disparo
-    console.log('Dados do disparo:', formDisparo);
-    fecharDialogDisparo();
-    mostrarSnackbar('Disparo iniciado com sucesso!', 'success');
+  const handleDisparoSubmit = async () => {
+    try {
+      setCarregando(true);
+      
+      // Validar se pelo menos um filtro foi selecionado
+      if (!formDisparo.especialidade && !formDisparo.cidade && !formDisparo.estado) {
+        mostrarSnackbar('Selecione pelo menos um filtro para o disparo', 'warning');
+        return;
+      }
+
+      if (!formDisparo.template) {
+        mostrarSnackbar('Selecione um template para o disparo', 'warning');
+        return;
+      }
+
+      // Preparar dados do disparo
+      const dadosDisparo = {
+        templateId: formDisparo.template,
+        filtros: {
+          especialidade: formDisparo.especialidade,
+          cidade: formDisparo.cidade,
+          estado: formDisparo.estado
+        },
+        configuracoes: {
+          delay: 3000, // 3 segundos entre envios
+          maxContacts: 1000 // máximo de contatos por disparo
+        }
+      };
+
+      // Enviar requisição para o backend
+      const response = await api.post('/disparo/enviar', dadosDisparo);
+      
+      if (response.data.success || response.data.disparoId) {
+        mostrarSnackbar('Disparo iniciado com sucesso!', 'success');
+        fecharDialogDisparo();
+        // Atualizar estatísticas se necessário
+        carregarEstatisticas();
+      } else {
+        mostrarSnackbar('Erro ao iniciar disparo', 'error');
+      }
+    } catch (error) {
+      console.error('Erro ao iniciar disparo:', error);
+      const mensagem = error.response?.data?.error || 'Erro ao iniciar disparo';
+      mostrarSnackbar(mensagem, 'error');
+    } finally {
+      setCarregando(false);
+    }
   };
 
   const handleFormDisparoChange = (field, value) => {
@@ -2069,19 +2102,19 @@ const MedicosDisparo = () => {
           <Button 
             onClick={handleDisparoSubmit} 
             variant="contained" 
-            disabled={!formDisparo.template}
-            startIcon={<SendIcon />}
+            disabled={!formDisparo.template || carregando}
+            startIcon={carregando ? <CircularProgress size={20} color="inherit" /> : <SendIcon />}
             sx={{
-              background: formDisparo.template 
+              background: (formDisparo.template && !carregando)
                 ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
                 : 'grey.300',
-              color: formDisparo.template ? 'white' : 'grey.500',
+              color: (formDisparo.template && !carregando) ? 'white' : 'grey.500',
               '&:hover': {
-                background: formDisparo.template 
+                background: (formDisparo.template && !carregando)
                   ? 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)'
                   : 'grey.300',
-                transform: formDisparo.template ? 'translateY(-1px)' : 'none',
-                boxShadow: formDisparo.template ? '0 4px 12px rgba(102, 126, 234, 0.4)' : 'none'
+                transform: (formDisparo.template && !carregando) ? 'translateY(-1px)' : 'none',
+                boxShadow: (formDisparo.template && !carregando) ? '0 4px 12px rgba(102, 126, 234, 0.4)' : 'none'
               },
               transition: 'all 0.2s',
               '&.Mui-disabled': {
@@ -2090,7 +2123,7 @@ const MedicosDisparo = () => {
               }
             }}
           >
-            Iniciar Disparo
+            {carregando ? 'Processando...' : 'Iniciar Disparo'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Configuração base da API
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5002/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 // Instância do axios com configurações padrão
 const api = axios.create({
@@ -51,7 +51,6 @@ api.interceptors.response.use(
         error.message?.includes('Token inválido')) {
       // Token expirado, inválido ou malformado
       localStorage.removeItem('token');
-      console.log('Token inválido removido, redirecionando para login');
       window.location.href = '/login';
     }
     return Promise.reject(error);

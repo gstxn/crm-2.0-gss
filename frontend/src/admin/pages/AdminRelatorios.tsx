@@ -69,10 +69,6 @@ const AdminRelatorios: React.FC = () => {
     const relatorio = relatoriosDisponiveis.find((r) => r.id === relatorioSelecionado);
     if (!relatorio) return;
 
-    console.log(`Gerando relatório: ${relatorio.nome}`);
-    console.log(`Tipo: ${relatorio.tipo}`);
-    console.log(`Período: ${periodoInicio} a ${periodoFim}`);
-
     // Aqui seria implementada a chamada à API para gerar o relatório
     alert(`Relatório ${relatorio.nome} gerado com sucesso!`);
   };

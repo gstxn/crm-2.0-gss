@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+coverage/
+*.min.js
+.env
+.env.*
+uploads/
+logs/
+*.log
+package-lock.json
+yarn.lock

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Container,
   Typography,
@@ -8,7 +7,6 @@ import {
   CardContent,
   Box,
   Avatar,
-  LinearProgress,
   Chip,
   Paper,
   IconButton,
@@ -19,10 +17,8 @@ import {
   TrendingUp,
   People,
   LocalHospital,
-  Business,
   Analytics,
   Notifications,
-  MoreVert,
   ArrowUpward,
   ArrowDownward,
   ArrowForward,
@@ -41,8 +37,6 @@ const Dashboard = () => {
   });
   const [recentActivities, setRecentActivities] = useState([]);
   const [statusData, setStatusData] = useState([]);
-  const [specialtyData, setSpecialtyData] = useState([]);
-  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -51,7 +45,6 @@ const Dashboard = () => {
         const token = localStorage.getItem('token');
         
         if (!token) {
-          setError('Usuário não autenticado');
           return;
         }
 
@@ -65,7 +58,6 @@ const Dashboard = () => {
         const statsResponse = await axios.get('/api/dashboard/stats', config);
         setStats(statsResponse.data.stats);
         setStatusData(statsResponse.data.oportunidadesPorStatus || []);
-        setSpecialtyData(statsResponse.data.medicosPorEspecialidade || []);
 
         // Buscar atividades recentes
         const activitiesResponse = await axios.get('/api/dashboard/activities', config);
@@ -78,7 +70,6 @@ const Dashboard = () => {
 
         setLoading(false);
       } catch (err) {
-        setError('Erro ao carregar dados do dashboard');
         toast.error('Erro ao carregar dados do dashboard');
         console.error('Erro ao carregar dashboard:', err);
         setLoading(false);

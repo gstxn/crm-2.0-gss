@@ -14,9 +14,7 @@ import {
   Chip,
   Avatar,
   IconButton,
-  Menu,
   MenuItem,
-  Pagination,
   Paper,
   Collapse,
   FormControl,
@@ -26,7 +24,6 @@ import {
 import {
   PersonAdd as PersonAddIcon,
   Search as SearchIcon,
-  FilterList as FilterIcon,
   Visibility as VisibilityIcon,
   MoreVert as MoreVertIcon,
   Business as BusinessIcon,

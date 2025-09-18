@@ -13,7 +13,7 @@ interface CardProps {
     priority?: 'high' | 'medium' | 'low';
     type?: string;
   };
-  onClick?: (card: any) => void;
+  onClick?: (_card: any) => void;
 }
 
 const Card: React.FC<CardProps> = ({ card, onClick }) => {

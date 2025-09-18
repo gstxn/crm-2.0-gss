@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Grid,
@@ -7,13 +7,6 @@ import {
   Typography,
   Button,
   Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -23,8 +16,6 @@ import {
   Snackbar,
   CircularProgress,
   IconButton,
-  Tooltip,
-  Badge,
   Tabs,
   Tab,
   List,
@@ -49,14 +40,11 @@ import {
   Error,
   Schedule,
   Person,
-  Analytics,
   Pause,
   PlayArrow,
   Stop,
   Clear
 } from '@mui/icons-material';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 
 const WhatsAppDashboard = () => {
   const [whatsappStatus, setWhatsappStatus] = useState({
@@ -68,7 +56,6 @@ const WhatsAppDashboard = () => {
     whatsapp: { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0 },
     bulk: { waiting: 0, active: 0, completed: 0, failed: 0 }
   });
-  const [messages, setMessages] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [selectedTab, setSelectedTab] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -87,28 +74,7 @@ const WhatsAppDashboard = () => {
     status: ''
   });
 
-  useEffect(() => {
-    loadInitialData();
-    const interval = setInterval(() => {
-      loadWhatsAppStatus();
-      loadQueueStats();
-      loadUnreadMessages();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const loadInitialData = async () => {
-    await Promise.all([
-      loadWhatsAppStatus(),
-      loadQueueStats(),
-      loadUnreadMessages(),
-      loadConversations(),
-      loadTemplates()
-    ]);
-  };
-
-  const loadWhatsAppStatus = async () => {
+  const loadWhatsAppStatus = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       const response = await fetch('/api/whatsapp/status', {
@@ -125,9 +91,9 @@ const WhatsAppDashboard = () => {
     } catch (error) {
       console.error('Error loading WhatsApp status:', error);
     }
-  };
+  }, []);
 
-  const loadQueueStats = async () => {
+  const loadQueueStats = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       const response = await fetch('/api/whatsapp/queue-stats', {
@@ -144,9 +110,9 @@ const WhatsAppDashboard = () => {
     } catch (error) {
       console.error('Error loading queue stats:', error);
     }
-  };
+  }, []);
 
-  const loadUnreadMessages = async () => {
+  const loadUnreadMessages = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       const response = await fetch('/api/whatsapp/chats', {
@@ -158,12 +124,33 @@ const WhatsAppDashboard = () => {
       });
       const data = await response.json();
       if (data.success) {
-        setMessages(data.chats || []);
+        // Messages loaded successfully
       }
     } catch (error) {
-      console.error('Error loading messages:', error);
+      console.error('Error loading unread messages:', error);
     }
+  }, []);
+
+  const loadInitialData = async () => {
+    await Promise.all([
+      loadWhatsAppStatus(),
+      loadQueueStats(),
+      loadUnreadMessages(),
+      loadConversations(),
+      loadTemplates()
+    ]);
   };
+
+  useEffect(() => {
+    loadInitialData();
+    const interval = setInterval(() => {
+      loadWhatsAppStatus();
+      loadQueueStats();
+      loadUnreadMessages();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [loadWhatsAppStatus, loadQueueStats, loadUnreadMessages]);
 
   const loadConversations = async () => {
     try {
@@ -379,15 +366,6 @@ const WhatsAppDashboard = () => {
 
   const mostrarSnackbar = (message, severity = 'info') => {
     setSnackbar({ open: true, message, severity });
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'enviado': return 'success';
-      case 'falha': return 'error';
-      case 'pendente': return 'warning';
-      default: return 'default';
-    }
   };
 
   const StatusCard = ({ title, value, icon, color = 'primary' }) => (

@@ -40,11 +40,23 @@ class WhatsAppService {
           dataPath: this.sessionPath
         }),
         puppeteer: {
-          headless: false, // Mostrar o navegador
+          headless: false, // Modo não-headless para debug
           args: [
             '--no-sandbox',
-            '--disable-setuid-sandbox'
-          ]
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-web-security',
+            '--disable-features=VizDisplayCompositor',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+            '--no-first-run',
+            '--disable-gpu',
+            '--disable-extensions',
+            '--disable-default-apps'
+          ],
+          timeout: 120000, // Aumentar timeout para 2 minutos
+          slowMo: 100 // Adicionar delay entre ações
         }
       });
 
@@ -98,15 +110,8 @@ class WhatsAppService {
 
         console.log('🚀 Chamando client.initialize()...');
         
-        // Timeout de 60 segundos para inicialização
-        const initPromise = this.client.initialize();
-        const timeoutPromise = new Promise((_, reject) => {
-          setTimeout(() => reject(new Error('Timeout na inicialização do WhatsApp')), 60000);
-        });
-        
-        Promise.race([initPromise, timeoutPromise]).then(() => {
-          console.log('✅ client.initialize() completou com sucesso');
-        }).catch((error) => {
+        // Inicializar cliente
+        this.client.initialize().catch((error) => {
           console.error('💥 Erro ao inicializar cliente:', error);
           console.error('Stack trace completo:', error.stack);
           clearTimeout(timeout);
@@ -116,6 +121,7 @@ class WhatsAppService {
       
     } catch (error) {
       console.error('Error initializing WhatsApp client:', error);
+      console.error('Stack trace completo:', error.stack);
       throw error;
     }
   }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -13,7 +13,6 @@ import {
   TextField,
   InputAdornment,
   Chip,
-  Avatar,
   IconButton,
   Menu,
   MenuItem,
@@ -27,12 +26,7 @@ import {
 import {
   Add as AddIcon,
   Search as SearchIcon,
-  FilterList as FilterIcon,
   MoreVert as MoreVertIcon,
-  Person as PersonIcon,
-  Business as BusinessIcon,
-  CalendarToday as CalendarIcon,
-  LocationOn as LocationIcon,
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon
 } from '@mui/icons-material';
@@ -178,7 +172,7 @@ const Oportunidades = () => {
   const [estados, setEstados] = useState([]);
 
   // Buscar oportunidades
-  const buscarOportunidades = async () => {
+  const buscarOportunidades = useCallback(async () => {
     setLoading(true);
     try {
       let queryParams = `page=${paginacao.currentPage}&limit=10`;
@@ -220,12 +214,12 @@ const Oportunidades = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [paginacao.currentPage, filtros, busca]);
 
   // Carregar oportunidades ao montar o componente ou quando os filtros/paginação mudarem
   useEffect(() => {
     buscarOportunidades();
-  }, [paginacao.currentPage, filtros]);
+  }, [paginacao.currentPage, filtros, buscarOportunidades]);
 
   // Lidar com a mudança de página
   const mudarPagina = (pagina) => {
@@ -244,23 +238,6 @@ const Oportunidades = () => {
   const aplicarBusca = (e) => {
     e.preventDefault();
     buscarOportunidades();
-  };
-
-  // Formatar data
-  const formatarData = (data) => {
-    if (!data) return 'N/A';
-    return new Date(data).toLocaleDateString('pt-BR');
-  };
-
-  // Obter classe CSS baseada no status
-  const getStatusClass = (status) => {
-    switch (status) {
-      case 'Aberta': return 'status-aberta';
-      case 'Em andamento': return 'status-andamento';
-      case 'Preenchida': return 'status-preenchida';
-      case 'Cancelada': return 'status-cancelada';
-      default: return '';
-    }
   };
 
   return (

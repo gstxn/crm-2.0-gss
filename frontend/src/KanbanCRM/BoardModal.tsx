@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 interface BoardModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (boardData: { title: string; description?: string; members?: string[] }) => void;
+  onSave: (_boardData: { title: string; description?: string; members?: string[] }) => void;
   users?: any[];
 }
 

@@ -58,7 +58,6 @@ const Medicos = () => {
     porPagina: 10
   });
 
-  // Buscar médicos com filtros e paginação
   const fetchMedicos = async () => {
     setLoading(true);
     setError(null);

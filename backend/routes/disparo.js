@@ -287,7 +287,7 @@ router.post('/marcar-enviado', authenticateToken, authorizeDisparo('write'), asy
 // POST /api/disparo/enviar - Iniciar processo de envio de disparos (requer autenticação)
 router.post('/enviar', authenticateToken, authorizeDisparo('write'), async (req, res) => {
   try {
-    const { templateId, configuracoes } = req.body;
+    const { templateId, filtros, configuracoes } = req.body;
 
     if (!templateId) {
       return res.status(400).json({
@@ -296,16 +296,16 @@ router.post('/enviar', authenticateToken, authorizeDisparo('write'), async (req,
     }
 
     // Verificar se o template existe
-    const Template = require('../models/Template');
-    const template = await Template.findById(templateId);
+    const Configuracao = require('../models/Configuracao');
+    const template = await Configuracao.findById(templateId);
     
-    if (!template) {
+    if (!template || template.categoria !== 'template_disparo') {
       return res.status(404).json({
         error: 'Template não encontrado'
       });
     }
 
-    if (!template.ativo) {
+    if (template.valor.ativo === false) {
       return res.status(400).json({
         error: 'Template não está ativo'
       });
@@ -314,20 +314,66 @@ router.post('/enviar', authenticateToken, authorizeDisparo('write'), async (req,
     // Gerar ID único para o disparo
     const disparoId = new mongoose.Types.ObjectId().toString();
 
-    // Aqui você pode implementar a lógica de disparo
-    // Por exemplo: adicionar à fila de processamento, 
-    // iniciar worker, etc.
+    // Construir filtros para buscar médicos
+    const filtrosBusca = { permitido_envio: true };
+    
+    if (filtros.especialidade) {
+      filtrosBusca.especialidades = { $in: [filtros.especialidade] };
+    }
+    
+    if (filtros.estado) {
+      filtrosBusca.estado = filtros.estado;
+    }
+    
+    if (filtros.cidade) {
+      filtrosBusca.cidade = filtros.cidade;
+    }
 
-    // Por enquanto, vamos simular o início do processo
+    // Buscar médicos que atendem aos filtros
+    const medicosParaDisparo = await MedicoDisparo.find(filtrosBusca)
+      .limit(configuracoes?.maxContacts || 1000);
+
+    if (medicosParaDisparo.length === 0) {
+      return res.status(400).json({
+        error: 'Nenhum médico encontrado com os filtros especificados'
+      });
+    }
+
+    // Marcar médicos como "fila" e atualizar com disparoId
+    await MedicoDisparo.updateMany(
+      { _id: { $in: medicosParaDisparo.map(m => m._id) } },
+      { 
+        status_contato: 'fila',
+        disparoId: disparoId,
+        dataUltimoDisparo: new Date()
+      }
+    );
+
+    // Log do disparo
     console.log(`Iniciando disparo ${disparoId} com template ${templateId}`);
+    console.log(`Médicos selecionados: ${medicosParaDisparo.length}`);
+    console.log('Filtros aplicados:', filtros);
     console.log('Configurações:', configuracoes);
 
     // Resposta de sucesso
     res.json({
+      success: true,
       message: 'Disparo iniciado com sucesso',
       disparoId: disparoId,
       templateId: templateId,
       status: 'iniciado',
+      medicosCount: medicosParaDisparo.length,
+      filtros: filtros
+    });
+
+  } catch (error) {
+    console.error('Erro ao iniciar disparo:', error);
+    res.status(500).json({ 
+      error: 'Erro interno do servidor',
+      message: 'Não foi possível iniciar o disparo'
+    });
+  }
+});
       timestamp: new Date().toISOString()
     });
 

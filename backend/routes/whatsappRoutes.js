@@ -40,6 +40,8 @@ router.post('/reset-qr', async (req, res) => {
   try {
     console.log('🔄 Forçando reset do QR code...');
     
+    const whatsappService = getWhatsAppService(req);
+    
     // Destruir cliente atual se existir
     if (whatsappService.client) {
       console.log('🗑️ Destruindo cliente atual...');
@@ -82,17 +84,19 @@ router.post('/reset-qr', async (req, res) => {
 // Rota para inicializar WhatsApp
 router.post('/initialize', async (req, res) => {
   try {
+    const whatsappService = getWhatsAppService(req);
     await whatsappService.initialize();
-    res.json({ message: 'WhatsApp inicializado com sucesso' });
+    res.json({ success: true, message: 'WhatsApp inicializado com sucesso' });
   } catch (error) {
     console.error('Erro ao inicializar WhatsApp:', error);
-    res.status(500).json({ error: 'Erro ao inicializar WhatsApp' });
+    res.status(500).json({ success: false, error: 'Erro ao inicializar WhatsApp', message: error.message });
   }
 });
 
 // Rota para desconectar WhatsApp
 router.post('/disconnect', async (req, res) => {
   try {
+    const whatsappService = getWhatsAppService(req);
     await whatsappService.disconnect();
     res.json({ message: 'WhatsApp desconectado com sucesso' });
   } catch (error) {
@@ -132,6 +136,7 @@ router.post('/bulk-dispatch', async (req, res) => {
       return res.status(400).json({ error: 'Mensagem ou template é obrigatório' });
     }
 
+    const whatsappService = getWhatsAppService(req);
     const result = await whatsappService.bulkDispatch(contacts, message || template);
     res.json(result);
   } catch (error) {
@@ -143,6 +148,7 @@ router.post('/bulk-dispatch', async (req, res) => {
 // Rota para obter estatísticas das filas
 router.get('/queue-stats', async (req, res) => {
   try {
+    const whatsappService = getWhatsAppService(req);
     const stats = await whatsappService.getQueueStats();
     res.json(stats);
   } catch (error) {
@@ -155,6 +161,7 @@ router.get('/queue-stats', async (req, res) => {
 router.post('/queue/:queueType/pause', async (req, res) => {
   try {
     const { queueType } = req.params;
+    const whatsappService = getWhatsAppService(req);
     await whatsappService.pauseQueue(queueType);
     res.json({ message: `Fila ${queueType} pausada com sucesso` });
   } catch (error) {
@@ -167,6 +174,7 @@ router.post('/queue/:queueType/pause', async (req, res) => {
 router.post('/queue/:queueType/resume', async (req, res) => {
   try {
     const { queueType } = req.params;
+    const whatsappService = getWhatsAppService(req);
     await whatsappService.resumeQueue(queueType);
     res.json({ message: `Fila ${queueType} retomada com sucesso` });
   } catch (error) {
@@ -180,6 +188,7 @@ router.delete('/queue/:queueType/clear', async (req, res) => {
   try {
     const { queueType } = req.params;
     const { state } = req.query;
+    const whatsappService = getWhatsAppService(req);
     await whatsappService.clearQueue(queueType, state);
     res.json({ message: `Fila ${queueType} limpa com sucesso` });
   } catch (error) {
@@ -191,6 +200,7 @@ router.delete('/queue/:queueType/clear', async (req, res) => {
 // Rota para obter chats
 router.get('/chats', async (req, res) => {
   try {
+    const whatsappService = getWhatsAppService(req);
     // Verificar se o WhatsApp está pronto antes de tentar obter chats
     if (!whatsappService.isReady) {
       return res.json({

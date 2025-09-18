@@ -13,12 +13,12 @@ type UseAdminAuthReturn = {
   adminUser: AdminUser | null;
   adminLoading: boolean;
   adminError: string | null;
-  adminLogin: (email: string, password: string) => Promise<void>;
+  adminLogin: (_email: string, _password: string) => Promise<void>;
   adminLogout: () => Promise<void>;
   adminIsAuthenticated: boolean;
 };
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5002';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 export const useAdminAuth = (): UseAdminAuthReturn => {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -57,14 +57,14 @@ export const useAdminAuth = (): UseAdminAuthReturn => {
   }, []);
 
   // Função para login do admin
-  const adminLogin = useCallback(async (email: string, password: string) => {
+  const adminLogin = useCallback(async (_email: string, _password: string) => {
     try {
       setAdminLoading(true);
       setAdminError(null);
       
       const response = await axios.post(`${API_URL}/api/admin/auth/login`, {
-        email,
-        password
+        email: _email,
+        password: _password
       });
 
       if (response.data && response.data.user) {

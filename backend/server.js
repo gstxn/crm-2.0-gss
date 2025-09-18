@@ -28,7 +28,7 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 app.use(cors({
-  origin: [process.env.FRONTEND_URL || 'http://localhost:3000', 'http://localhost:3001'],
+  origin: [process.env.FRONTEND_URL || 'http://localhost:3000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
@@ -53,6 +53,7 @@ app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/mensagens', require('./routes/mensagemRoutes'));
 app.use('/api/rate-limit', require('./routes/rateLimitRoutes'));
 app.use('/api', require('./routes/utilsRoutes')); // Rotas para especialidades, estados e cidades
+app.use('/api/filters', require('./routes/filtersRoutes')); // Rotas para filtros
 
 // Rotas do módulo Médicos Disparo
 app.use('/api/medicos-disparo', require('./routes/medicoDisparo'));

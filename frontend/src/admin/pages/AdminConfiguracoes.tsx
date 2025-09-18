@@ -76,10 +76,6 @@ const AdminConfiguracoes: React.FC = () => {
 
   // Função para salvar todas as configurações
   const handleSaveConfig = () => {
-    console.log('Salvando configurações...');
-    console.log('Configurações Gerais:', configGeral);
-    console.log('Configurações de Email:', configEmail);
-    console.log('Configurações de Notificação:', configNotificacao);
     // Aqui seria implementada a chamada à API para salvar as configurações
     alert('Configurações salvas com sucesso!');
   };

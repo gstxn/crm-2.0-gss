@@ -30,7 +30,8 @@ const Login = ({ setIsAuthenticated }) => {
       const { token } = response.data;
       // Caso a API retorne campos de usuário diretamente (sem wrapper 'user')
       const user = response.data.user || (() => {
-        const { token: _tok, senha, password, ...rest } = response.data;
+        // eslint-disable-next-line no-unused-vars
+        const { token, senha, password, ...rest } = response.data;
         return rest;
       })();
 

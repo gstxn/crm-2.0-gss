@@ -1,0 +1,276 @@
+/* ModernWhatsApp.css */
+
+.modern-whatsapp {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f0f2f5;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.status-bar {
+  padding: 8px 16px;
+  background: linear-gradient(90deg, #25d366 0%, #128c7e 100%);
+  color: white;
+  border-radius: 0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.status-bar .MuiTypography-root {
+  color: white;
+  font-weight: 500;
+}
+
+.status-bar .MuiSvgIcon-root {
+  color: white;
+}
+
+.whatsapp-content {
+  flex: 1;
+  overflow: hidden;
+  background-color: #ffffff;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+  border-radius: 8px 8px 0 0;
+  margin: 8px;
+  margin-bottom: 0;
+}
+
+.conversations-panel {
+  border-right: 1px solid #e0e0e0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.chat-panel {
+  height: 100%;
+  overflow: hidden;
+  background-color: #f0f2f5;
+}
+
+/* Responsividade */
+@media (max-width: 960px) {
+  .conversations-panel {
+    border-right: none;
+    border-bottom: 1px solid #e0e0e0;
+  }
+
+  .whatsapp-content .MuiGrid-container {
+    flex-direction: column;
+  }
+
+  .conversations-panel,
+  .chat-panel {
+    height: 50vh;
+  }
+}
+
+@media (max-width: 600px) {
+  .modern-whatsapp {
+    height: 100vh;
+  }
+
+  .whatsapp-content {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .status-bar {
+    padding: 6px 12px;
+  }
+
+  .conversations-panel,
+  .chat-panel {
+    height: 50vh;
+  }
+}
+
+/* Animações */
+.modern-whatsapp {
+  animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Loading states */
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+/* Status colors */
+.status-success {
+  color: #4caf50;
+}
+
+.status-warning {
+  color: #ff9800;
+}
+
+.status-error {
+  color: #f44336;
+}
+
+.status-info {
+  color: #2196f3;
+}
+
+/* QR Code Dialog customization */
+.MuiDialog-paper {
+  border-radius: 12px;
+}
+
+.qr-code-container {
+  padding: 20px;
+  text-align: center;
+}
+
+.qr-code-image {
+  max-width: 256px;
+  height: auto;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  margin: 16px 0;
+}
+
+/* Snackbar customization */
+.MuiSnackbar-root {
+  z-index: 2000;
+}
+
+/* Tema escuro */
+@media (prefers-color-scheme: dark) {
+  .modern-whatsapp {
+    background-color: #111b21;
+  }
+
+  .whatsapp-content {
+    background-color: #222e35;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+  }
+
+  .conversations-panel {
+    border-right-color: #3b4a54;
+  }
+
+  .chat-panel {
+    background-color: #0b141a;
+  }
+
+  .status-bar {
+    background: linear-gradient(90deg, #1f5f3f 0%, #0d4d40 100%);
+  }
+}
+
+/* Transições suaves */
+.modern-whatsapp * {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+/* Estados de conexão */
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 16px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.connection-status.connected {
+  background-color: rgba(76, 175, 80, 0.1);
+  color: #4caf50;
+}
+
+.connection-status.connecting {
+  background-color: rgba(255, 152, 0, 0.1);
+  color: #ff9800;
+}
+
+.connection-status.disconnected {
+  background-color: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+}
+
+/* Indicadores visuais */
+.pulse {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Melhorias de acessibilidade */
+.modern-whatsapp:focus-within {
+  outline: 2px solid #25d366;
+  outline-offset: 2px;
+}
+
+/* Otimizações de performance */
+.conversations-panel,
+.chat-panel {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+/* Estados de carregamento específicos */
+.initializing {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.reconnecting {
+  position: relative;
+}
+
+.reconnecting::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #25d366, transparent);
+  animation: reconnectProgress 2s infinite;
+}
+
+@keyframes reconnectProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}

@@ -99,16 +99,16 @@ const AdminTaxonomias: React.FC = () => {
     columnHelper.display({
       id: 'actions',
       header: 'Ações',
-      cell: (info) => (
+      cell: (_info) => (
         <div className="flex space-x-2">
           <button
-            onClick={() => console.log('Editar', info.row.original.id)}
+            onClick={() => {/* TODO: Implementar edição */}}
             className="p-1 text-blue-600 hover:text-blue-800"
           >
             <FaEdit />
           </button>
           <button
-            onClick={() => console.log('Excluir', info.row.original.id)}
+            onClick={() => {/* TODO: Implementar exclusão */}}
             className="p-1 text-red-600 hover:text-red-800"
           >
             <FaTrash />
@@ -136,7 +136,7 @@ const AdminTaxonomias: React.FC = () => {
         <h1 className="text-2xl font-semibold text-gray-800">Gerenciar Taxonomias</h1>
         <button
           className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center space-x-2"
-          onClick={() => console.log('Adicionar nova taxonomia')}
+          onClick={() => {/* TODO: Implementar adição de taxonomia */}}
         >
           <FaPlus size={14} />
           <span>Nova Taxonomia</span>

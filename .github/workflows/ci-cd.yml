@@ -1,0 +1,257 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  NODE_VERSION: '18.x'
+  MONGODB_URI: mongodb://localhost:27017/crm_test
+
+jobs:
+  # Job de testes para o backend
+  backend-tests:
+    runs-on: ubuntu-latest
+    
+    services:
+      mongodb:
+        image: mongo:5.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    
+    defaults:
+      run:
+        working-directory: ./backend
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        cache-dependency-path: backend/package-lock.json
+    
+    - name: Instalar dependências
+      run: npm ci
+    
+    - name: Executar linting
+      run: npm run lint
+    
+    - name: Executar testes
+      run: npm test
+      env:
+        NODE_ENV: test
+        MONGODB_URI: ${{ env.MONGODB_URI }}
+        JWT_SECRET: test_jwt_secret_key_for_ci
+    
+    - name: Gerar relatório de cobertura
+      run: npm run test:coverage
+      env:
+        NODE_ENV: test
+        MONGODB_URI: ${{ env.MONGODB_URI }}
+        JWT_SECRET: test_jwt_secret_key_for_ci
+    
+    - name: Upload relatório de cobertura
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./backend/coverage/lcov.info
+        flags: backend
+        name: backend-coverage
+
+  # Job de testes para o frontend
+  frontend-tests:
+    runs-on: ubuntu-latest
+    
+    defaults:
+      run:
+        working-directory: ./frontend
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    
+    - name: Instalar dependências
+      run: npm ci
+    
+    - name: Executar linting
+      run: npm run lint
+    
+    - name: Executar testes
+      run: npm test -- --coverage --watchAll=false
+      env:
+        CI: true
+    
+    - name: Build da aplicação
+      run: npm run build
+      env:
+        REACT_APP_API_URL: ${{ secrets.REACT_APP_API_URL || 'http://localhost:3001/api' }}
+    
+    - name: Upload artefatos do build
+      uses: actions/upload-artifact@v3
+      with:
+        name: frontend-build
+        path: frontend/build/
+        retention-days: 7
+
+  # Job de análise de segurança
+  security-scan:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    
+    - name: Audit de segurança - Backend
+      run: |
+        cd backend
+        npm audit --audit-level moderate
+    
+    - name: Audit de segurança - Frontend
+      run: |
+        cd frontend
+        npm audit --audit-level moderate
+    
+    - name: Análise de código com CodeQL
+      uses: github/codeql-action/init@v2
+      with:
+        languages: javascript
+    
+    - name: Executar análise CodeQL
+      uses: github/codeql-action/analyze@v2
+
+  # Job de build e deploy para staging
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, security-scan]
+    if: github.ref == 'refs/heads/develop'
+    
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.url }}
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    
+    - name: Build Backend
+      run: |
+        cd backend
+        npm ci --only=production
+    
+    - name: Build Frontend
+      run: |
+        cd frontend
+        npm ci
+        npm run build
+      env:
+        REACT_APP_API_URL: ${{ secrets.STAGING_API_URL }}
+    
+    - name: Deploy para Staging (Vercel)
+      id: deploy
+      uses: amondnet/vercel-action@v25
+      with:
+        vercel-token: ${{ secrets.VERCEL_TOKEN }}
+        vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+        vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+        working-directory: ./frontend
+        scope: ${{ secrets.VERCEL_ORG_ID }}
+
+  # Job de deploy para produção
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, security-scan]
+    if: github.ref == 'refs/heads/main'
+    
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    
+    - name: Build Backend
+      run: |
+        cd backend
+        npm ci --only=production
+    
+    - name: Build Frontend
+      run: |
+        cd frontend
+        npm ci
+        npm run build
+      env:
+        REACT_APP_API_URL: ${{ secrets.PRODUCTION_API_URL }}
+    
+    - name: Deploy para Produção (Vercel)
+      id: deploy
+      uses: amondnet/vercel-action@v25
+      with:
+        vercel-token: ${{ secrets.VERCEL_TOKEN }}
+        vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+        vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+        vercel-args: '--prod'
+        working-directory: ./frontend
+        scope: ${{ secrets.VERCEL_ORG_ID }}
+    
+    - name: Notificar deploy bem-sucedido
+      if: success()
+      run: |
+        echo "✅ Deploy para produção realizado com sucesso!"
+        echo "🌐 URL: ${{ steps.deploy.outputs.url }}"
+    
+    - name: Notificar falha no deploy
+      if: failure()
+      run: |
+        echo "❌ Falha no deploy para produção!"
+        exit 1
+
+  # Job de notificações
+  notify:
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, security-scan]
+    if: always()
+    
+    steps:
+    - name: Notificar resultado dos testes
+      run: |
+        if [[ "${{ needs.backend-tests.result }}" == "success" && "${{ needs.frontend-tests.result }}" == "success" && "${{ needs.security-scan.result }}" == "success" ]]; then
+          echo "✅ Todos os testes passaram com sucesso!"
+        else
+          echo "❌ Alguns testes falharam:"
+          echo "Backend: ${{ needs.backend-tests.result }}"
+          echo "Frontend: ${{ needs.frontend-tests.result }}"
+          echo "Security: ${{ needs.security-scan.result }}"
+        fi
